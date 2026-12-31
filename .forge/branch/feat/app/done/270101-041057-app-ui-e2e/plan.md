@@ -15,6 +15,6 @@
 - 완료 정의(DoD): loop.md의 C1~C7이 모두 exit 0. 작성 시점에는 앱이 없어 실패한다.
 
 ## 작업 조각
-- [ ] S1. 화면 — 완료 기준: npm run build 통과
-- [ ] S2. 브라우저·성능 시험 — 완료 기준: test:e2e와 test:perf 통과 (depends: S1)
-- [ ] S3. 배포 구성과 문서 — 완료 기준: check-docs 네 가지 통과 (depends: S2)
+- [x] S1. 화면 — 완료 기준: npm run build 통과
+- [x] S2. 브라우저·성능 시험 — 완료 기준: test:e2e와 test:perf 통과 (depends: S1)
+- [x] S3. 배포 구성과 문서 — 완료 기준: check-docs 네 가지 통과 (depends: S2)

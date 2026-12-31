@@ -1,6 +1,6 @@
 # 04. 데이터 모델
 
-SQLite 파일 하나에 저장한다. 이미지와 첨부 파일은 디스크에 두고 DB에는 경로와 정보만 둔다. 아래 SQL은 그대로 실행되는 1차 스키마이며, 인증 라이브러리가 요구하는 열은 구현할 때 맞춘다.
+SQLite 파일 하나에 저장한다. 이미지와 첨부 파일은 디스크에 두고 DB에는 경로와 정보만 둔다. 실제 스키마의 원본은 [`migrations`](../migrations/0001_init.sql)이고, 아래 SQL은 계정 표를 빼면 그와 같다.
 
 ## 관계 개요
 
@@ -38,13 +38,14 @@ erDiagram
 - AI 호출이나 파일 처리를 하는 동안 DB 트랜잭션을 열어 두지 않는다.
 - 회차 저장은 `UPDATE … WHERE id=? AND version=?`로 한다. 바뀐 행이 없으면 충돌(F-EDIT-4)이다.
 - 사용자는 삭제하지 않고 정지한다. 비용 기록(`ai_runs`)이 사용자를 가리키기 때문이다.
+- 스키마는 `migrations` 폴더의 번호 붙은 SQL 파일로만 바꾼다. 적용한 파일은 고치지 않는다. 적용 전에 DB 사본을 만들고, 한 파일은 한 트랜잭션으로 적용한다.
 - 작품과 회차의 삭제는 `deleted_at`을 채우고, 30일 뒤 정리 작업이 실제로 지운다.
 
 ## 스키마
 
 ### 계정
 
-`users`, `passkeys`, `sessions`는 필요한 정보를 보여 주는 설계다. 구현할 때는 Better Auth가 만드는 `users`, `session`, `account`, `passkey`, `verification` 테이블을 쓰고 `role`, `status`, `monthlyLimitMicros`를 추가 열로 둔다. 추가 열의 기본값은 DB가 아니라 앱에서 채워진다. 나머지 스키마가 이 구성에서 그대로 실행되는 것을 확인했다.
+`users`, `passkeys`, `sessions`는 필요한 정보를 보여 주는 설계다. 실제로는 Better Auth의 `users`, `session`, `account`, `passkey`, `verification` 표를 쓰고 `role`, `status`, `monthlyLimitMicros`를 추가 열로 둔다. 추가 열의 기본값은 DB가 아니라 앱에서 채우고, 이메일은 소문자로 바꿔 저장해 대소문자만 다른 중복을 막는다.
 
 ```sql
 CREATE TABLE users (
@@ -86,6 +87,13 @@ CREATE TABLE access_links (
   monthly_limit_micros INTEGER,
   expires_at INTEGER NOT NULL,
   used_at INTEGER
+) STRICT;
+
+-- 계정별 로그인 시도 횟수. 서버를 다시 시작해도 남는다.
+CREATE TABLE login_attempts (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  reset_at INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE settings (
@@ -147,6 +155,7 @@ CREATE TABLE episode_revisions (
   episode_version INTEGER NOT NULL,
   reason TEXT NOT NULL CHECK (reason IN ('interval','manual','before_ai','before_restore','before_replace','conflict')),
   content_json TEXT NOT NULL CHECK (json_valid(content_json)),
+  batch_id TEXT,
   created_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX revisions_episode ON episode_revisions(episode_id, created_at DESC);
@@ -269,6 +278,31 @@ CREATE TABLE note_sources (
   cited_text TEXT NOT NULL DEFAULT '',
   retrieved_at INTEGER NOT NULL
 ) STRICT;
+
+-- 자료를 회차나 설정에 연결한다.
+CREATE TABLE note_links (
+  id TEXT PRIMARY KEY,
+  work_id TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  episode_id TEXT,
+  entry_id TEXT,
+  CHECK ((episode_id IS NULL) <> (entry_id IS NULL)),
+  UNIQUE (note_id, episode_id),
+  UNIQUE (note_id, entry_id),
+  FOREIGN KEY (work_id, note_id) REFERENCES notes(work_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (work_id, episode_id) REFERENCES episodes(work_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (work_id, entry_id) REFERENCES bible_entries(work_id, id) ON DELETE CASCADE
+) STRICT;
+
+-- 잘못 찾은 이름을 회차별로 제외한다.
+CREATE TABLE mention_exclusions (
+  work_id TEXT NOT NULL,
+  episode_id TEXT NOT NULL,
+  entry_id TEXT NOT NULL,
+  PRIMARY KEY (episode_id, entry_id),
+  FOREIGN KEY (work_id, episode_id) REFERENCES episodes(work_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (work_id, entry_id) REFERENCES bible_entries(work_id, id) ON DELETE CASCADE
+) STRICT;
 ```
 
 - 작중 연표는 별도 테이블이 아니라 `kind='event'`인 설정을 `story_order` 순으로 보여 준 것이다. `story_date`에는 "제국력 312년 겨울"처럼 작품의 달력을 글로 적는다. 관련 인물은 `bible_relations`로 잇는다.
@@ -295,6 +329,7 @@ CREATE TABLE ai_runs (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
   work_id TEXT REFERENCES works(id) ON DELETE SET NULL,
+  episode_id TEXT,
   task TEXT NOT NULL,
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
@@ -303,10 +338,12 @@ CREATE TABLE ai_runs (
   input_json TEXT NOT NULL CHECK (json_valid(input_json)),
   context_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(context_json)),
   output_text TEXT NOT NULL DEFAULT '',
+  result_json TEXT CHECK (result_json IS NULL OR json_valid(result_json)),
   usage_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(usage_json)),
   reserved_micros INTEGER NOT NULL DEFAULT 0 CHECK (reserved_micros >= 0),
   cost_micros INTEGER NOT NULL DEFAULT 0 CHECK (cost_micros >= 0),
   error_code TEXT,
+  cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0,1)),
   heartbeat_at INTEGER,
   created_at INTEGER NOT NULL,
   finished_at INTEGER

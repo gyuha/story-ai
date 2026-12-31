@@ -73,3 +73,10 @@ test("F-OPS-3 소유자가 한도를 바꾸고 정지하면 바로 끊긴다", a
   const { url } = await owner.post("/admin/invites", { limit: 5e6 }); assert.ok(url.startsWith(`${ORIGIN}/join#`));
   const inv = (await owner.get("/admin/users")).invites; await owner.del(`/admin/invites/${inv[0].id}`);
 });
+
+test("F-AUTH-1 가입하는 동안 다른 저장이 끼어들어도 가입과 저장이 모두 남는다", async () => {
+  const mine = setInterval(() => db().prepare("INSERT INTO settings(key,value_json,updated_at) VALUES('mix','1',1) ON CONFLICT(key) DO UPDATE SET updated_at=updated_at+1").run(), 3); let open = false;
+  const watch = setInterval(() => { open ||= db().inTransaction; }, 1), other = new (await import("better-sqlite3")).default(process.env.DATA_DIR + "/app.db"), theirs = setInterval(() => other.prepare("INSERT INTO settings(key,value_json,updated_at) VALUES('other','1',1) ON CONFLICT(key) DO UPDATE SET updated_at=updated_at+1").run(), 5);
+  try { for (let i = 0; i < 4; i++) await person(`mix${i}`); } finally { clearInterval(mine); clearInterval(watch); clearInterval(theirs); other.close(); }
+  assert.equal(open, false, "비동기 작업 사이에 열린 트랜잭션이 없어야 한다"); assert.ok((db().prepare("SELECT updated_at FROM settings WHERE key='mix'").pluck().get() as number) > 5);
+});

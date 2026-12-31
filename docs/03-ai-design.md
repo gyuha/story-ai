@@ -1,6 +1,6 @@
 # 03. AI 설계
 
-가격과 모델 정보는 2027-01-01에 [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing), [Google](https://ai.google.dev/gemini-api/docs/pricing) 공식 가격 문서에서 확인했다. 모델은 자주 바뀌므로 코드가 아니라 설정으로 관리한다.
+가격과 모델 정보는 2027-01-01에 [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI](https://developers.openai.com/api/docs/pricing), [Google](https://aistudio.google.com/docs/pricing) 공식 가격 문서에서 확인했다. 기본 목록은 `src/server/ai/catalog.ts`에 있고, 소유자는 "사용량과 초대" 화면에서 모델과 가격을 추가하거나 바꾼다.
 
 ## 실행 구조
 
@@ -171,7 +171,7 @@ AI 결과는 `proposals`에 저장되고 다음 규칙을 따른다.
 
 ### 모델 제약
 
-2027-01-01에 [Google](https://ai.google.dev/gemini-api/docs/image-generation)과 [OpenAI](https://developers.openai.com/api/docs/guides/image-generation) 문서를 확인했다.
+2027-01-01에 [Google](https://aistudio.google.com/docs/image-generation)과 [OpenAI](https://developers.openai.com/api/docs/guides/image-generation) 문서를 확인했다.
 
 - `gemini-nano-banana-3`은 요청 한 번에 참조 이미지를 최대 14장 받는다. 인물 4장, 사물 10장으로 나뉘고 화풍 전용 참조는 없는 것으로 보이나, 이 세부 구분은 문서의 표를 직접 대조하지 못했으므로 구현 전에 다시 확인한다.
 - 화풍은 글로 적은 지침을 기본으로 한다. 견본 이미지를 함께 넣을 때 화풍이 나아지는지, 견본 속 인물이나 물건이 섞이는지는 아래 평가로 정한다.
@@ -196,10 +196,15 @@ AI 결과는 `proposals`에 저장되고 다음 규칙을 따른다.
 | `claude-opus-5-6` | $4.00 | $0.20 | $20.00 |
 | `claude-sonnet-5-6` | $2.00 | $0.10 | $10.00 |
 | `claude-haiku-5-5` (입력 10만 토큰 이하) | $0.10 | $0.01 | $0.50 |
+| `gemini-4-hydrogen` | $1.50 | $0.075 | $7.50 |
 | `gpt-6.2-sol` (입력 27.2만 토큰 이하) | $2.00 | $0.10 | $10.00 |
 | `gpt-6-luna` (입력 27.2만 토큰 이하) | $0.10 | $0.01 | $0.50 |
 
-단위는 100만 토큰이다. 웹 검색은 Claude와 OpenAI가 1,000회당 $10이고 검색 결과의 토큰 비용이 더해진다. `gemini-nano-banana-3` 이미지는 1K 한 장에 약 $0.034, 4K는 약 $0.113이다.
+단위는 100만 토큰이다. 괄호의 분량을 넘으면 요청 전체에 더 비싼 가격이 붙는다. 앱은 이 구간도 계산한다.
+
+- 웹 검색: Claude와 OpenAI는 1,000회당 $10, Google은 월 5,000회 무료 후 1,000회당 $14다. 검색 결과의 토큰 비용이 더해진다. 앱은 Google의 무료분을 빼지 않고 계산하므로 실제보다 많이 나올 수 있다.
+- 이미지: `gemini-nano-banana-3`은 1K 한 장에 약 $0.034, 2K는 약 $0.050이다. `gpt-image-2.6-sunburst`는 1024×1024 중간 품질이 약 $0.043이다. 참조 그림의 입력 비용은 따로 붙는다.
+- Google은 2027-01-12부터 캐시 쓰기에 입력 가격의 1.25배를 받는다. 앱은 미리 반영했다.
 
 ### 계산 예
 
@@ -224,9 +229,12 @@ AI 결과는 `proposals`에 저장되고 다음 규칙을 따른다.
 
 - 최대 출력, 도구 호출 횟수, 검색 횟수를 모두 제한해야 최대 비용을 계산할 수 있다.
 - 취소해도 이미 생성된 토큰은 청구된다. 사용량을 받지 못하고 끊긴 작업은 예약액을 비용으로 확정한다.
+- 예약액은 어림이다. 검색 결과는 한 번에 1만 5천 토큰으로 잡고, 거절된 뒤 대체 모델로 이어지는 경우는 넣지 못한다. 그래서 마지막 작업 하나가 한도를 조금 넘을 수 있다. 비용은 실제 사용량으로 다시 계산한다.
 - 각 제공사 콘솔에도 별도 지출 한도를 건다. 앱에 버그가 있어도 막아 주는 마지막 장치다.
 
 ## 품질 평가
+
+아직 하지 않았다. 구현 시험은 모두 정해진 답을 내는 시험용 AI로 했고, 실제 제공사는 SDK가 보내는 요청 형식만 확인했다. 아래 평가는 키를 넣고 본인 원고로 해야 한다.
 
 프롬프트와 모델을 바꿀 때마다 같은 자료로 비교한다.
 

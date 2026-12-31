@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { passkey } from "@better-auth/passkey";
+import { SqliteDialect } from "kysely";
 import { createHash, randomBytes } from "node:crypto";
 import { db, newId } from "./db.ts";
 import { APP_ORIGIN, secret } from "./secrets.ts";
@@ -36,7 +37,9 @@ function build() {
   const key = secret("AUTH_SECRET");
   if (!key) throw new Error("AUTH_SECRET이 없습니다. `node scripts/setup.ts`를 먼저 실행하세요.");
   return betterAuth({
-    database: db(),
+    // DB를 그대로 넘기면 라이브러리가 비동기 작업 내내 트랜잭션을 연다. 연결이 하나라서 그 사이의 원고 저장까지 함께 취소될 수 있고,
+    // 다른 프로세스가 쓰면 가입이 실패한다. 그래서 트랜잭션을 끄고, 가입이 중간에 실패하면 아래에서 직접 정리한다.
+    database: { dialect: new SqliteDialect({ database: db() }), type: "sqlite", transaction: false },
     baseURL: APP_ORIGIN,
     trustedOrigins: [APP_ORIGIN],
     secret: key,
@@ -130,7 +133,9 @@ export async function joinWithPassword(req: Request, b: { token: string; email: 
     const r = await auth().api.signUpEmail({ body: { email: b.email.toLowerCase(), name: b.name.normalize("NFC"), password: b.password }, headers: req.headers, returnHeaders: true });
     db().prepare("UPDATE users SET monthlyLimitMicros=? WHERE id=?").run(link.monthly_limit_micros ?? 0, r.response.user.id);
     return Response.json({ ok: true }, { headers: r.headers });
-  } catch {
+  } catch (e) {
+    console.error(JSON.stringify({ at: new Date().toISOString(), level: "warn", event: "join_failed", kind: (e as { body?: { code?: string } }).body?.code ?? (e as Error).name }));
+    db().prepare("DELETE FROM users WHERE email=? AND NOT EXISTS (SELECT 1 FROM account WHERE userId=users.id) AND NOT EXISTS (SELECT 1 FROM passkey WHERE userId=users.id)").run(b.email.trim().toLowerCase());
     release(b.token); // 이메일 중복 등으로 실패하면 링크를 다시 쓸 수 있게 둔다.
     return fail(422, "가입하지 못했습니다. 입력한 내용을 확인하세요.");
   }
