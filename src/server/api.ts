@@ -1,0 +1,6 @@
+import "./routes/accounts.ts";
+import { authHandler, readUser } from "./auth.ts";
+import { dispatch } from "./http.ts";
+
+export const handle = (req: Request) =>
+  new URL(req.url).pathname.startsWith("/api/auth/") ? authHandler(req) : dispatch(req, readUser);

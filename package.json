@@ -1,0 +1,50 @@
+{
+  "name": "story-ai",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev -p 4400",
+    "build": "next build",
+    "start": "next start -p 4400",
+    "worker": "node src/worker/main.ts",
+    "migrate": "node scripts/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.ts unit",
+    "test:e2e": "node scripts/test.ts e2e",
+    "test:perf": "node scripts/test.ts perf",
+    "test:epub": "node scripts/test.ts epub"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@better-auth/passkey": "^1.7.32",
+    "@google/genai": "^3.12.0",
+    "@tiptap/pm": "^3.35.4",
+    "@tiptap/react": "^3.35.4",
+    "@tiptap/starter-kit": "^3.35.4",
+    "better-auth": "^1.7.32",
+    "better-sqlite3": "^13.2.0",
+    "diff": "^10.0.1",
+    "docx": "^9.23.0",
+    "file-type": "^22.4.0",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.1",
+    "next": "^16.5.3",
+    "openai": "^7.83.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}
