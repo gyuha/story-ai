@@ -1,6 +1,7 @@
 import "./routes/accounts.ts";
 import "./routes/works.ts";
 import "./routes/files.ts";
+import "./routes/bible.ts";
 import { authHandler, readUser } from "./auth.ts";
 import { dispatch } from "./http.ts";
 
