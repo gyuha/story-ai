@@ -183,6 +183,7 @@ export function finish(run: Run, input: RunInput, r: Reply, x: { refs: Item[]; d
     const docs = input.parts.map((p) => ("text" in p ? p.text : "")).join(""); const answers = arrOf(j.answers).map((a) => { const body = docs.match(new RegExp(`<자료 id="${str(a.note_id).replace(/[^\w-]/g, "")}"[^\n]*\n([\\s\\S]*?)\n</자료>`))?.[1] ?? ""; return { text: str(a.text), noteId: str(a.note_id), quote: str(a.quote), ok: !!body && hasQuote(body, str(a.quote)) }; });
     return { question: meta.question, answers: answers.filter((a) => a.ok).map(({ ok: _, ...a }) => a), dropped: answers.filter((a) => !a.ok).length, missing: str(j.missing), ...cut };
   }
+  if (run.task === "image_compare") { const ids = new Map(entries(work).map((x) => [x.id, x.name])); return { assetId: meta.assetId, items: arrOf(j.items).filter((i) => ids.has(i.entry_id as string)).map((i) => ({ entryId: i.entry_id, name: ids.get(i.entry_id as string), trait: str(i.trait), result: i.result, note: str(i.note) })), ...cut }; }
   return { ...j, ...cut };
 }
 /** 요청 시점의 원고 조각을 함께 남긴다. 만드는 동안 원고가 바뀌어도 제안의 기준이 흔들리지 않는다. */

@@ -202,6 +202,21 @@ CREATE TABLE note_sources (
   retrieved_at INTEGER NOT NULL
 ) STRICT;
 
+-- 자료를 회차나 설정에 연결한다.
+CREATE TABLE note_links (
+  id TEXT PRIMARY KEY,
+  work_id TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  episode_id TEXT,
+  entry_id TEXT,
+  CHECK ((episode_id IS NULL) <> (entry_id IS NULL)),
+  UNIQUE (note_id, episode_id),
+  UNIQUE (note_id, entry_id),
+  FOREIGN KEY (work_id, note_id) REFERENCES notes(work_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (work_id, episode_id) REFERENCES episodes(work_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (work_id, entry_id) REFERENCES bible_entries(work_id, id) ON DELETE CASCADE
+) STRICT;
+
 CREATE TABLE chats (
   id TEXT PRIMARY KEY,
   work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
