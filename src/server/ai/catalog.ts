@@ -1,0 +1,54 @@
+import { getSetting } from "../db.ts";
+import type { Usage } from "./types.ts";
+
+export type ProviderName = "anthropic" | "openai" | "google";
+/** 가격 단위는 100만 토큰당 달러 = 토큰당 마이크로달러 */
+export type Model = {
+  id: string; provider: ProviderName; name: string; kind: "text" | "image";
+  in: number; cacheRead: number; cacheWrite: number; out: number; imageOut?: number; search: number;
+  long?: { over: number; in: number; cacheRead: number; out: number };
+};
+// 2027-01-01에 각 제공사의 공식 가격 문서에서 확인했다. 소유자 화면에서 재배포 없이 바꾸거나 더할 수 있다.
+const c = (id: string, name: string, i: number, r: number, o: number, long?: Model["long"]): Model => ({ id, provider: "anthropic", name, kind: "text", in: i, cacheRead: r, cacheWrite: i * 1.25, out: o, search: 10_000, long });
+const BUILTIN: Model[] = [
+  c("claude-opus-5-6", "Claude Opus 5.6", 4, 0.2, 20), c("claude-sonnet-5-6", "Claude Sonnet 5.6", 2, 0.1, 10),
+  c("claude-haiku-5-5", "Claude Haiku 5.5", 0.1, 0.01, 0.5, { over: 100_000, in: 0.5, cacheRead: 0.05, out: 2.5 }),
+  { id: "gpt-6.2-sol", provider: "openai", name: "GPT-6.2 Sol", kind: "text", in: 2, cacheRead: 0.1, cacheWrite: 2, out: 10, search: 10_000, long: { over: 272_000, in: 4, cacheRead: 0.2, out: 15 } },
+  { id: "gpt-6-luna", provider: "openai", name: "GPT-6 Luna", kind: "text", in: 0.1, cacheRead: 0.01, cacheWrite: 0.1, out: 0.5, search: 10_000, long: { over: 272_000, in: 0.2, cacheRead: 0.02, out: 0.75 } },
+  { id: "gemini-4-hydrogen", provider: "google", name: "Gemini 4 Hydrogen", kind: "text", in: 1.5, cacheRead: 0.075, cacheWrite: 1.875, out: 7.5, search: 14_000 },
+  { id: "gemini-nano-banana-3", provider: "google", name: "Gemini Nano Banana 3", kind: "image", in: 1.5, cacheRead: 1.5, cacheWrite: 1.5, out: 7.5, imageOut: 30, search: 14_000 },
+  { id: "gpt-image-2.6-sunburst", provider: "openai", name: "GPT Image 2.6 Sunburst", kind: "image", in: 8, cacheRead: 2, cacheWrite: 8, out: 30, imageOut: 30, search: 10_000 },
+];
+export const GROUPS = {
+  write: { name: "초안·이어쓰기", model: "claude-opus-5-6" }, polish: { name: "다듬기·아이디어", model: "claude-opus-5-6" }, chat: { name: "대화", model: "claude-opus-5-6" },
+  check: { name: "일관성·독자 검토", model: "claude-opus-5-6" }, tidy: { name: "회차 정리·문체", model: "claude-opus-5-6" }, research: { name: "자료 조사", model: "claude-opus-5-6" },
+  image: { name: "이미지", model: "gemini-nano-banana-3" }, compare: { name: "이미지 비교", model: "claude-opus-5-6" },
+} as const;
+export type Group = keyof typeof GROUPS;
+export type ModelSettings = { defaults: Partial<Record<Group, string>>; extra: Model[] };
+export const modelSettings = () => getSetting<ModelSettings>("ai_models", { defaults: {}, extra: [] });
+export function models(): Model[] { const x = modelSettings().extra, ids = new Set(x.map((m) => m.id)); return [...BUILTIN.filter((m) => !ids.has(m.id)), ...x]; }
+export const model = (id: string) => models().find((m) => m.id === id);
+export const kindOf = (g: Group) => (g === "image" ? "image" : "text");
+/** 작품 설정 → 소유자 기본값 → 초기값 순서로 고른다. */
+export function pick(g: Group, work: Record<string, string>): Model {
+  for (const id of [work[g], modelSettings().defaults[g]]) { const m = id ? model(id) : undefined; if (m?.kind === kindOf(g)) return m; }
+  return model(GROUPS[g].model)!;
+}
+export const FAKE = process.env.AI_FAKE === "1";
+export const ready = (): Record<ProviderName, boolean> => FAKE ? { anthropic: true, openai: true, google: true } : getSetting("providers", { anthropic: false, openai: false, google: false });
+
+const rates = (m: Model, input: number) => (m.long && input > m.long.over ? { ...m, ...m.long, cacheWrite: m.long.in * 1.25 } : m);
+/** 거절 뒤 대체 모델이 답했는데 가격을 모르면 가장 비싼 공개 가격으로 센다. */
+export function cost(m: Model, u: Usage): number {
+  const known = u.model && u.model !== m.id ? model(u.model) : m, r = rates(known ?? { ...m, in: 10, cacheRead: 1, cacheWrite: 12.5, out: 50 }, u.input + u.cacheRead + u.cacheWrite);
+  return Math.ceil(u.input * r.in + u.cacheRead * r.cacheRead + u.cacheWrite * r.cacheWrite + u.output * r.out + (u.imageOutput ?? 0) * (r.imageOut ?? r.out) + u.searches * r.search);
+}
+export const WEB_TOKENS = 15_000;
+export function worst(m: Model, inputTokens: number, maxOutput: number, web = 0): number {
+  const all = inputTokens + web * WEB_TOKENS, r = rates(m, all);
+  return Math.ceil(all * Math.max(r.in, r.cacheWrite) + maxOutput * r.out + web * m.search);
+}
+export function worstImage(m: Model, promptBytes: number, refs: number, large: boolean): number {
+  return Math.ceil((promptBytes + 500 + refs * 3000) * m.in + 4000 * m.out + (m.provider === "openai" ? 0 : large ? 1680 : 1120) * (m.imageOut ?? m.out));
+}

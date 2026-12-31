@@ -18,6 +18,7 @@ export function search(workId: string, raw: string, limit = 50): Hit[] {
       UNION ALL SELECT 'note', id, title, body FROM notes WHERE work_id=:w AND (title LIKE :q ESCAPE '\\' OR body LIKE :q ESCAPE '\\') LIMIT :n`).all({ w: workId, q: like, n: limit }) as R[];
   }
   const ord = order(workId);
+  for (const r of rows) if (r.kind === "bible") r.body = r.body.replace(/^\[(.*?)\] /, (_, a: string) => a.replace(/["]/g, "").replaceAll(",", ", ") + " ").trim();
   return rows.map((r) => {
     const i = r.body.toLowerCase().indexOf(q.toLowerCase()), from = Math.max(0, i - 30);
     return { kind: r.kind, id: r.id, title: r.title, ...(r.kind === "episode" ? { no: ord.get(r.id)?.no } : {}), snippet: (i < 0 ? r.body.slice(0, 80) : r.body.slice(from, i + q.length + 50)).replace(/\s+/g, " ") };

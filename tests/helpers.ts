@@ -51,3 +51,6 @@ export async function person(name: string, opt: { limit?: number; owner?: boolea
 }
 export type Person = Awaited<ReturnType<typeof person>>;
 export const para = (...lines: string[]) => ({ type: "doc", content: lines.map((t) => (t ? { type: "paragraph", content: [{ type: "text", text: t }] } : { type: "paragraph" })) });
+/** 작업자 대신 같은 함수로 대기 중인 AI 작업을 모두 처리한다. */
+export async function work() { const { claim, execute } = await import("../src/worker/run.ts"); for (let r = claim(); r; r = claim()) await execute(r); }
+export const { fakeScript } = await import("../src/server/ai/providers/fake.ts");
