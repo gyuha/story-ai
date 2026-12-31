@@ -1,4 +1,4 @@
-// 사용: node scripts/test.ts unit|e2e|perf|epub [파일 이름 일부]
+// 사용: node scripts/test.ts unit|e2e|perf|epub|ops [파일 이름 일부]
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 const [kind = "unit", only = ""] = process.argv.slice(2);

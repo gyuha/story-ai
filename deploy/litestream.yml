@@ -1,0 +1,9 @@
+# DB 변경분을 1초마다 외부 저장소로 보낸다. 값은 환경 변수로 받는다.
+snapshot:
+  interval: 24h
+  retention: 168h
+dbs:
+  - path: ${DATA_DIR}/app.db
+    replica:
+      url: ${LITESTREAM_REPLICA_URL}
+      sync-interval: 1s

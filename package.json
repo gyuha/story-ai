@@ -15,7 +15,8 @@
     "test": "node scripts/test.ts unit",
     "test:e2e": "node scripts/test.ts e2e",
     "test:perf": "node scripts/test.ts perf",
-    "test:epub": "node scripts/test.ts epub"
+    "test:epub": "node scripts/test.ts epub",
+    "test:ops": "node scripts/test.ts ops"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
