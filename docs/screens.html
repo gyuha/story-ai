@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>웹소설 집필 플랫폼 화면 시안</title>
+<style>
+:root{
+  --desk:#d5dce0; --side:#e6ebee; --sheet:#fbfcfd; --ink:#1d2930; --soft:#46555e; --line:#b9c4ca; --edge:#8d9ea8;
+  --red:#b3293a; --blue:#1f4fa3; --blue-wash:#e3ebf8; --green:#2a5f4a; --green-wash:#dfece6;
+  --ui:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --body:'RIDIBatang','Nanum Myeongjo','AppleMyungjo',serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.6 var(--ui);color:var(--ink);background:var(--desk);display:grid;grid-template-rows:1fr auto;height:100vh;overflow:hidden;word-break:keep-all}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.btn{padding:8px 14px;border:1px solid var(--edge);border-radius:4px;background:var(--sheet);white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.main:hover{background:#173f86}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--soft);font-size:14px}
+.link{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+textarea,input,select{font:inherit;color:inherit;border:1px solid var(--edge);border-radius:4px;background:var(--sheet);padding:9px 11px;width:100%}
+textarea{resize:none}
+.app{min-height:0;overflow:hidden}
+[hidden]{display:none!important}
+
+/* 작품 목록 */
+.home{height:100%;overflow:auto;padding:0 40px 60px}
+.top{max-width:1040px;margin:0 auto;display:flex;align-items:center;gap:20px;padding:22px 0;justify-content:space-between}
+.home .wrap{max-width:1040px;margin:18px auto 0}
+.resume{display:grid;grid-template-columns:190px 1fr;background:var(--sheet);margin-bottom:34px}
+.resume .cover{height:270px}
+.resume .txt{padding:30px 36px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.resume h1{font:700 27px/1.35 var(--body)}
+.resume blockquote{margin:4px 0 8px;font:17px/1.9 var(--body);color:var(--soft)}
+.cover{position:relative;overflow:hidden;display:block;width:100%}
+.cover svg,.pic svg{display:block;width:100%;height:100%}
+.works h2{font-size:17px;margin-bottom:8px}
+.works .w{display:grid;grid-template-columns:1fr 150px 130px 90px;gap:20px;align-items:center;width:100%;padding:16px 4px;border-top:1px solid var(--edge)}
+.works .w:hover b{text-decoration:underline;text-underline-offset:4px}
+.works b{font:700 18px/1.4 var(--body)}
+.start{margin-top:38px}.start h2{font-size:17px;margin-bottom:12px}
+
+/* 작업 공간 */
+.space{height:100%;display:grid;grid-template-columns:236px minmax(0,1fr) 0;transition:grid-template-columns .25s ease}
+.space.ai{grid-template-columns:236px minmax(0,1fr) 372px}
+.space.ai.wide{grid-template-columns:236px minmax(0,1fr) minmax(0,1fr)}
+.left{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.back{padding:14px 18px 4px;color:var(--soft);font-size:14px}
+.left h1{font:700 18px/1.4 var(--body);padding:0 18px 12px}
+.nav{padding:0 10px 12px;border-bottom:1px solid var(--line)}
+.nav button{display:block;width:100%;padding:7px 10px;border-radius:4px}
+.nav button:hover,.list button:hover{background:#d6dee2}
+.nav .cur{background:var(--ink)!important;color:#fff;font-weight:600}
+.list{padding:14px 10px;overflow:auto;flex:1}
+.list h2{font-size:14px;color:var(--soft);font-weight:600;margin:0 10px 6px}
+.list button{display:flex;gap:9px;width:100%;padding:7px 10px;border-radius:4px}
+.list button i{font-style:normal;color:var(--soft);min-width:34px}
+.list .cur{background:var(--sheet);font-weight:600}
+.list h2:not(:first-child){margin-top:18px}
+.mid{min-width:0;min-height:0;display:grid;grid-template-rows:52px 1fr}
+.bar{display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--side)}
+.bar .end{margin-left:auto;display:flex;gap:8px;align-items:center}
+.bar .btn{padding:5px 12px}
+.scroll{overflow:auto;padding:30px 28px 80px;min-height:0}
+.sheet{background:var(--sheet);max-width:680px;margin:0 auto;padding:50px 58px 70px;font:17px/2 var(--body)}
+.sheet h1{font:700 23px/1.4 var(--body);margin:0 0 28px}
+.sheet p{margin:0 0 20px}
+.t{background:#dfe7f6}.sug-on .t{background:#f8e8ea;box-shadow:inset 0 -2px 0 var(--red)}
+.took .t{background:none;box-shadow:none}
+.tool{display:inline-flex;gap:2px;background:var(--ink);color:#fff;border-radius:6px;padding:4px;font:14px var(--ui);margin:0 0 6px}
+.tool button{padding:5px 10px;border-radius:4px}.tool button:hover{background:#40515b}
+.sug-on .tool,.took .tool{display:none}
+.cont{border-top:1px dashed var(--edge);padding-top:16px;font-family:var(--ui)}
+
+/* 왼쪽 접기 */
+.space.fold{grid-template-columns:0 minmax(0,1fr) 0}.space.fold.ai{grid-template-columns:0 minmax(0,1fr) 372px}.space.fold.ai.wide{grid-template-columns:0 minmax(0,1fr) minmax(0,1fr)}
+.fold .left{visibility:hidden;overflow:hidden;border:0}
+.left{min-width:0}.left>*{min-width:200px}
+.list .vol{display:flex;align-items:center;font-size:14px;color:var(--soft);font-weight:600}.list .vol:not(:first-child){margin-top:12px}
+.list .vol::before{content:"";border:5px solid transparent;border-left-color:currentColor;margin:0 2px 0 4px;transition:transform .15s}
+.list .vol[aria-expanded=true]::before{transform:translateX(-2px) rotate(90deg)}
+.list .vol span{margin-left:auto;font-weight:400}
+/* 오른쪽 */
+.right{background:#eef2f4;border-left:1px solid var(--line);min-width:0;min-height:0;overflow:hidden;display:none;grid-template-rows:52px 1fr auto}
+.ai .right{display:grid}
+.tabs{display:flex;align-items:end;padding:0 14px;border-bottom:1px solid var(--line)}
+.tabs button{padding:10px 12px;color:var(--soft)}
+.tabs .cur{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px 0 var(--blue)}
+.tabs .end{margin-left:auto;font-size:14px}
+.talk{padding:18px;overflow:auto}
+.ask{margin:0 0 16px auto;background:#d3dbdf;border-radius:8px 8px 0 8px;padding:9px 13px;max-width:88%;width:fit-content}
+.sug{background:var(--sheet);border-left:3px solid var(--blue);padding:14px 16px;font:16px/1.9 var(--body);margin-bottom:12px}
+.basis{margin-top:12px;font-size:14px;color:var(--soft)}
+.say{padding:12px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.ref{background:var(--sheet);padding:14px 16px;margin-bottom:12px}.ref h3{font-size:16px}
+
+/* 문서형 화면 */
+.doc{max-width:860px;margin:0 auto}
+.doc>h1{font:700 26px/1.4 var(--body);margin-bottom:6px}
+.doc section{margin-top:30px}.doc h2{font-size:17px;margin-bottom:10px}
+.person{display:grid;grid-template-columns:210px 1fr;gap:30px}
+.pic{background:#26343c;height:270px}
+.fact{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.fact span:first-child{color:var(--soft)}
+.secret{color:var(--red)}
+.plot{overflow:auto;background:var(--sheet);padding:20px 22px}
+.thread{display:grid;grid-template-columns:150px repeat(8,minmax(54px,1fr));align-items:center;min-width:650px}
+.thread>*{padding:9px 0;text-align:center}.thread>:first-child{text-align:left}
+.thread.head{color:var(--soft);border-bottom:1px solid var(--edge)}.thread.head .cur{color:var(--ink);font-weight:700}
+.thread .in{position:relative;height:42px}
+.thread .in::before{content:"";position:absolute;left:0;right:0;top:20px;height:2px;background:var(--blue)}
+.thread .s::before{left:50%}.thread .e::before{right:50%}
+.thread .s::after,.thread .e::after{content:"";position:absolute;left:calc(50% - 7px);top:14px;width:14px;height:14px;border-radius:50%;background:var(--blue);border:2px solid var(--blue)}
+.thread .e::after{background:var(--sheet)}
+.thread .late::before{background:var(--red)}.thread .late.s::after{background:var(--red);border-color:var(--red)}.thread .late.e::after{border-color:var(--red)}
+.scene{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.src{padding:14px 16px;background:var(--sheet);margin-bottom:8px}
+.src p+p{margin-top:4px}
+.imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.imgs .pic{height:auto;aspect-ratio:3/4;position:relative;width:100%;border:4px solid transparent;overflow:hidden}
+.imgs .sel{border-color:var(--blue)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form label{display:grid;gap:4px;font-size:14px;color:var(--soft)}.form .full{grid-column:1/-1}
+.form label>*{color:var(--ink);font-size:15px}
+.check{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.check input{width:18px;height:18px;margin:4px 0 0;accent-color:var(--blue)}
+.meter{height:12px;background:var(--desk);margin:8px 0}.meter i{display:block;height:100%;background:var(--blue)}
+.person2{display:grid;grid-template-columns:1fr 200px 90px;gap:16px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.panelbox{background:var(--sheet);padding:20px 24px}
+
+.nm{border-bottom:1px dotted var(--edge)}
+.warn{background:var(--sheet);border-left:3px solid var(--red);padding:14px 16px;margin-bottom:14px}.warn h3{font-size:16px;margin-bottom:8px}
+.warn dl{margin:0 0 12px;display:grid;grid-template-columns:44px 1fr;gap:6px 10px}.warn dt{color:var(--soft);font-size:14px}.warn dd{margin:0}
+.warn.ok{border-color:var(--green)}
+mark{background:#f8e8ea;color:inherit;box-shadow:inset 0 -2px 0 var(--red)}
+.time{list-style:none;margin:0;padding:0}.time li{display:grid;grid-template-columns:150px 1fr auto;gap:16px;padding:14px 0;border-top:1px solid var(--line)}.time li:first-child{border:0}.time time{color:var(--soft)}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.looks .pic{height:190px;width:100%}.looks b{display:block;margin-top:8px}
+.base{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.base label{display:grid;grid-template-columns:20px 52px 1fr;gap:10px;align-items:center;cursor:pointer}.base .pic{height:66px;width:52px}.base input{width:18px;height:18px;accent-color:var(--blue)}
+.kinds{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.kinds .cur{background:var(--ink);border-color:var(--ink);color:#fff}
+.cmp{display:grid;grid-template-columns:110px 1fr 90px;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.swatch{display:flex;height:34px;margin:10px 0}.swatch i{flex:1}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;z-index:9}
+@media (max-width:1150px){.space.fold.ai{grid-template-columns:0 minmax(0,1fr) 310px}.space.ai{grid-template-columns:200px minmax(0,1fr) 310px}.space{grid-template-columns:200px minmax(0,1fr) 0}.sheet{padding:34px 30px}.person{grid-template-columns:150px 1fr}.pic{height:200px}.bar .opt{display:none}}
+@media (max-width:760px){.space.fold,.space.fold.ai{grid-template-columns:1fr}.fold .left{visibility:visible}.home{padding:0 18px 40px}.resume,.person,.form{grid-template-columns:1fr}.time li{grid-template-columns:1fr}.looks{grid-template-columns:1fr 1fr}.tool{flex-wrap:wrap}.works .w{grid-template-columns:1fr auto}.works .w span{display:none}.space,.space.fold,.space.ai,.space.fold.ai,.space.ai.wide,.space.fold.ai.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.space.ai,.space.fold.ai,.space.ai.wide,.space.fold.ai.wide{grid-template-rows:auto auto minmax(0,1fr)}#wide{display:none}.toast{bottom:150px}.fold .left{overflow:visible}.fold .left .list{display:none}.left .list{max-height:46vh}.mid{grid-template-columns:minmax(0,1fr)}.bar .end{flex:none}.bar{gap:8px;padding:0 10px}#title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.bar .btn{white-space:nowrap}.nav{display:flex;overflow:auto}.nav button{width:auto;white-space:nowrap}.ai .mid{grid-template-rows:52px}.ai .scroll{display:none}.scroll{padding:16px 12px 60px}}
+@media (prefers-reduced-motion:reduce){.space{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="arch" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+    <rect width="300" height="400" fill="#1c2b35"/><path d="M0 0h84v400H0zM216 0h84v400h-84z" fill="#142029"/>
+    <g fill="#34505f"><path d="M8 40h68v52H8zM8 110h68v52H8zM8 180h68v52H8zM8 250h68v52H8zM224 40h68v52h-68zM224 110h68v52h-68zM224 180h68v52h-68zM224 250h68v52h-68z"/></g>
+    <g stroke="#142029" stroke-width="3"><path d="M20 40v262M34 40v262M46 40v262M62 40v262M238 40v262M252 40v262M264 40v262M280 40v262"/></g>
+    <path d="M150 120 40 400h220z" fill="#e7c66a" opacity=".22"/><circle cx="150" cy="124" r="24" fill="#f0d78c" opacity=".5"/><circle cx="150" cy="124" r="10" fill="#fff1c0"/>
+    <path d="M84 332h132v14H84z" fill="#6f4a34"/><path d="M132 330q-4-50 18-54 22 4 18 54z" fill="#0d161c"/><circle cx="150" cy="266" r="14" fill="#0d161c"/>
+  </symbol>
+  <symbol id="drag" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+    <rect width="300" height="400" fill="#8fa9b5"/><circle cx="206" cy="104" r="52" fill="#eef3f2"/>
+    <path d="M0 300l60-70 44 40 56-90 60 86 34-30 46 52v112H0z" fill="#3d5866"/>
+    <path d="M36 238c50-86 116-20 150-92 10-22 34-30 58-20l-22 14 20 12-34 6c-26 70-90 44-116 100-18 38-52 24-56-20z" fill="#111c23"/><path d="M118 184 86 92l74 72zM164 168l28-92 14 78z" fill="#111c23"/>
+    <path d="M0 356h300v44H0z" fill="#22343e"/>
+  </symbol>
+  <symbol id="lin" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
+    <rect width="300" height="400" fill="#6e8792"/><path d="M44 400q8-140 106-140t106 140z" fill="#26343c"/><path d="M126 220h48v52q-24 22-48 0z" fill="#d9b59b"/>
+    <ellipse cx="150" cy="166" rx="54" ry="68" fill="#e8c9b1"/><path d="M90 206q-18-134 62-134 78 0 60 134-10-14-12-64-38 6-62-24-8 42-34 40-4 30-14 48z" fill="#151d22"/>
+    <path d="M124 170h16M162 170h16M142 206q9 5 18 0" stroke="#151d22" stroke-width="4" fill="none"/><path d="M212 400V286l10-12 8 12v114z" fill="#1f4fa3"/>
+  </symbol>
+</defs></svg>
+
+<div class="app">
+<!-- 작품 목록 -->
+<section class="home" id="home">
+  <div class="top"><b>내 작품</b><div class="row"><button class="btn" data-home="admin">사용량과 초대</button><button class="btn">로그아웃</button></div></div>
+  <div class="wrap" id="homeMain">
+    <div class="resume">
+      <span class="cover"><svg><use href="#arch"/></svg></span>
+      <div class="txt"><h1>검은 용의 필경사</h1><p class="muted">12화 잉크가 마르기 전에, 어젯밤 11시 40분까지 씀</p>
+        <blockquote>다만 이 서고에서 지워진 이름은, 다음 날 아침이면 사람에게서도 지워졌다.</blockquote>
+        <button class="btn main" data-go="write">이어서 쓰기</button></div>
+    </div>
+    <div class="works"><h2>다른 작품</h2>
+      <button class="w" data-go="write"><b>폐업 직전 던전을 물려받았다</b><span>31화까지 씀</span><span>5일 전</span><span class="link">열기</span></button>
+      <button class="w" data-go="write"><b>약방 손녀의 두 번째 여름</b><span>기획 중</span><span>3주 전</span><span class="link">열기</span></button>
+    </div>
+    <div class="start"><h2>새 작품</h2><div class="row"><button class="btn">빈 원고로 시작</button><button class="btn">아이디어로 시작</button><button class="btn">기존 원고 가져오기</button></div></div>
+  </div>
+  <div class="wrap" id="homeAdmin" hidden>
+    <button class="link" data-home="main">내 작품으로 돌아가기</button>
+    <div class="panelbox" style="margin-top:16px"><h2>이번 달 AI 비용</h2><div class="meter"><i style="width:38%"></i></div><p>전체 한도 $80 가운데 $30.60 사용</p></div>
+    <div class="panelbox" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>사용자</h2><button class="btn main">초대 링크 만들기</button></div>
+      <div class="person2"><span>나 (소유자)</span><span>$60 가운데 $27.10</span><button class="link">한도</button></div>
+      <div class="person2"><span>지인 1</span><span>$20 가운데 $3.50</span><button class="link">관리</button></div></div>
+    <div class="panelbox" style="margin-top:16px"><h2>백업</h2><p>원고: 1분 전 완료. 이미지: 24분 전 완료. 마지막 복원 시험: 12월 6일 성공.</p></div>
+  </div>
+</section>
+
+<!-- 작업 공간 -->
+<section class="space" id="space" hidden>
+  <aside class="left">
+    <button class="back" data-go="home">내 작품으로</button><h1>검은 용의 필경사</h1>
+    <nav class="nav" aria-label="작품 메뉴"><button data-go="write">원고</button><button data-go="plot">플롯과 복선</button><button data-go="bible">설정집</button><button data-go="research">자료 조사</button><button data-go="image">이미지</button></nav>
+    <div class="list" id="list"></div>
+  </aside>
+
+  <main class="mid">
+    <header class="bar"><button class="btn" id="foldBtn" aria-expanded="true">목록 닫기</button><b id="title"></b><span class="muted opt" id="meta"></span><div class="end"><span id="acts" class="row"></span><button class="btn" id="aiBtn">AI 열기</button></div></header>
+
+    <div class="scroll" data-v="write"><article class="sheet" id="sheet">
+      <h1>12화 잉크가 마르기 전에</h1>
+      <p>서고의 등불은 자정이 지나면 반만 켜 두는 것이 규칙이었다. <span class="nm">린</span>은 그 규칙을 만든 사람이 누구인지 알고 있었다. <span id="old">삼 년 전</span>에 죽은 <span class="nm">스승</span>이었다.</p>
+      <p>“아직 안 갔군.”</p>
+      <div class="tool"><button data-sug>다듬기</button><button data-sug>늘리기</button><button data-sug>줄이기</button><button data-sug>어조 바꾸기</button><button data-sug>직접 요청</button></div>
+      <p><span class="t" id="target">황제가 문을 열고 들어왔다. 린은 깜짝 놀랐다. 손에 든 펜을 떨어뜨렸다.</span></p>
+      <p><span class="nm">칼리안</span>은 젖은 외투도 벗지 않은 채 책상 앞까지 걸어왔다. 그의 시선이 펼쳐진 계보에 머물렀다.</p>
+      <p>“그 이름, 지울 수 있나?”</p>
+      <p>린은 대답하지 않았다. 지울 수는 있었다. 다만 이 서고에서 지워진 이름은, 다음 날 아침이면 사람에게서도 지워졌다.</p>
+      <div class="cont row"><button class="btn" data-draft>여기서 이어쓰기</button><button class="btn" data-draft>다음 장면 초안</button></div>
+    </article></div>
+
+    <div class="scroll" data-v="finish"><div class="doc"><h1>12화 정리</h1><p class="muted">맞는 항목만 남기세요. 저장한 내용만 다음 회차의 AI가 참고합니다.</p>
+      <section class="panelbox"><h2>줄거리</h2><textarea rows="3" aria-label="줄거리">황제 칼리안이 한밤의 서고를 찾아와 계보에서 이름 하나를 지워 달라고 한다. 린은 지워진 이름의 주인이 다음 날 사라진다는 것을 알기에 대답을 미룬다.</textarea></section>
+      <section class="panelbox"><h2>새로 나온 설정</h2>
+        <label class="check"><input type="checkbox" checked><span>서고에서 지워진 이름은 다음 날 아침 사람에게서도 지워진다<br><button class="link">본문에서 보기</button></span></label>
+        <label class="check"><input type="checkbox" checked><span>서고의 등불 규칙은 린의 스승이 만들었다<br><button class="link">본문에서 보기</button></span></label></section>
+      <section class="panelbox"><h2>복선</h2><label class="check"><input type="checkbox"><span>황제가 지우려는 이름의 주인<br><span class="muted">새 복선으로 등록</span></span></label></section>
+      <section class="row"><button class="btn main" data-done>선택한 항목 저장하고 완료</button><button class="btn" data-done>정리 없이 완료</button><button class="btn" data-go="write">원고로 돌아가기</button></section>
+    </div></div>
+
+    <div class="scroll" data-v="plot"><div class="doc"><h1>2권 황도의 겨울</h1><p class="muted">채운 점은 심은 회차, 빈 점은 회수할 회차입니다.</p>
+      <section class="plot"><div class="thread head"><span>복선</span><span>8화</span><span>9화</span><span>10화</span><span>11화</span><span class="cur">12화</span><span>13화</span><span>14화</span><span>15화</span></div>
+        <div class="thread"><span>스승의 마지막 책</span><i></i><i class="in s"></i><i class="in"></i><i class="in"></i><i class="in"></i><i class="in"></i><i class="in"></i><i class="in e"></i></div>
+        <div class="thread"><span class="secret">눈 위의 외발자국</span><i class="in s late"></i><i class="in late"></i><i class="in late"></i><i class="in e late"></i><i></i><i></i><i></i><i></i></div>
+        <div class="thread"><span>거짓 계보의 필체</span><i></i><i></i><i class="in s"></i><i class="in"></i><i class="in"></i><i class="in e"></i><i></i><i></i></div></section>
+      <p class="secret" style="margin-top:10px">‘눈 위의 외발자국’은 11화에서 회수할 예정이었지만 아직 남아 있습니다.</p>
+      <section class="panelbox"><h2>12화 장면</h2><div class="scene"><span>1</span><span>자정의 서고. 린이 스승의 규칙을 떠올린다.</span></div><div class="scene"><span>2</span><span>칼리안이 찾아와 이름을 지워 달라고 한다.</span></div><div class="scene"><span>3</span><span>린이 이름의 주인을 확인한다. 자기 이름이다.</span></div><button class="btn" style="margin-top:10px">장면 추가</button></section>
+    </div></div>
+
+    <div class="scroll" data-v="bible">
+     <div class="doc" data-pane="lin"><div class="person"><div><span class="pic" style="display:block"><svg><use href="#lin"/></svg></span><button class="btn" style="width:100%;text-align:center;margin-top:10px" data-img-of="char">이 기준으로 그리기</button></div><div>
+       <h1>린</h1><p class="muted">인물. ‘필경사’, ‘린 아르벨’로도 부름. 9개 회차에 등장</p><p style="margin-top:10px">황실 서고의 마지막 필경사. 지운 이름이 사람에게서도 사라진다는 사실을 혼자 알고 있다. 겁이 날수록 말이 짧아진다.</p>
+       <h2 style="margin-top:18px">변하지 않는 외형</h2><p>짧은 검은 머리, 검은 눈, 왼손 약지의 푸른 잉크 자국. 모든 그림에 적용됩니다.</p></div></div>
+      <section class="panelbox"><h2>회차별 모습</h2><div class="looks"><div><span class="pic" style="display:block"><svg><use href="#lin"/></svg></span><b>필경사 옷</b><span class="muted">1화부터 11화까지</span></div><div><span class="pic" style="display:block"><svg style="filter:saturate(.35) brightness(.8)"><use href="#lin"/></svg></span><b>겨울 외투</b><span class="muted">12화부터, 지금 모습</span></div><div><button class="btn">모습 추가</button></div></div></section>
+      <section class="panelbox"><h2>회차에 따라 달라지는 사실</h2><div class="fact"><span>1화부터</span><span>스승이 병으로 죽었다고 믿는다</span></div><div class="fact"><span>10화부터</span><span>스승의 이름이 누군가에게 지워졌음을 안다</span></div><div class="fact"><span>15화부터</span><span><b class="secret">독자에게 비밀</b> 이름을 지운 사람은 린 자신이다</span></div><button class="btn">사실 추가</button></section>
+      <section class="panelbox"><h2>관계</h2><div class="fact"><span>칼리안</span><span>섬기지만 믿지 않는다</span></div><div class="fact"><span>스승</span><span>죽음의 이유를 쫓는다</span></div></section>
+      <section class="panelbox"><h2>바꾼 기록</h2><div class="fact"><span>어제</span><span>잉크 자국의 위치를 오른손에서 왼손으로 바꿈<br><span class="secret">다시 볼 회차 2개: 3화, 7화</span></span></div><div class="row"><button class="btn" data-go="write">3화 보기</button><button class="btn" data-check>두 회차 점검하기</button></div></section></div>
+     <div class="doc" data-pane="rules" hidden><h1>세계 규칙</h1><p class="muted">고정한 규칙은 AI가 글을 쓸 때마다 함께 읽습니다.</p>
+      <section class="panelbox"><h2>이름 지우기</h2><label class="check"><input type="checkbox" checked><span>서고에서 지워진 이름은 다음 날 아침 사람에게서도 지워진다<br><span class="muted">예외 없음. 12화에서 처음 밝힘</span></span></label><label class="check"><input type="checkbox" checked><span>필경사는 자기 이름을 지울 수 없다<br><span class="muted"><b class="secret">독자에게 비밀</b> 15화에서 예외가 드러남</span></span></label></section>
+      <section class="panelbox"><h2>신분과 호칭</h2><label class="check"><input type="checkbox"><span>황제 앞에서는 자기 이름 대신 직책을 말한다</span></label></section>
+      <section class="row"><button class="btn main">규칙 추가</button><span class="muted">체크한 규칙이 고정됩니다.</span></section></div>
+     <div class="doc" data-pane="time" hidden><h1>연표</h1><p class="muted">회차 순서가 아니라 소설 속 시간 순서입니다. 지금은 제국력 312년 겨울입니다.</p>
+      <section class="panelbox"><ol class="time"><li><time>제국력 210년</time><span><b>황실 서고 설립</b><br>첫 필경사가 이름을 지우는 법을 기록했다.</span><span class="muted">4화에 공개</span></li><li><time>307년 겨울</time><span><b>스승의 죽음</b><br>기록에는 병으로 죽었다고 남았다. 관련: 스승, 린</span><span class="muted">1화에 공개</span></li><li><time>307년 겨울</time><span><b>린이 스승의 이름을 지움</b><br>린은 이 일을 기억하지 못한다.</span><span class="secret">15화까지 비밀</span></li><li><time>312년 겨울</time><span><b>황제가 서고를 찾아옴</b><br>관련: 린, 칼리안, 황실 서고</span><span class="muted">12화에 공개</span></li></ol></section>
+      <section class="row"><button class="btn main">사건 추가</button></section></div>
+    </div>
+
+    <div class="scroll" data-v="research"><div class="doc"><h1>조선 한양의 야간 통행금지</h1><p class="muted">화면 확인용 예시입니다. 실제 조사 결과가 아닙니다.</p>
+      <div class="row" style="margin-top:16px;flex-wrap:nowrap"><input aria-label="조사할 내용" value="조선 시대 한양에서 밤에 돌아다니다 잡히면 어떻게 됐나?"><button class="btn main">조사하기</button></div>
+      <section><h2>확인된 사실</h2><div class="src"><p>밤에 종을 쳐서 통행을 막고 새벽에 다시 쳐서 풀었다. 각각 인정과 파루라고 불렀다.</p><p><button class="link">출처 1</button>, <button class="link">출처 2</button></p></div></section>
+      <section><h2>출처마다 다른 내용</h2><div class="src"><p>처벌의 정도와 예외로 인정한 신분을 서로 다르게 설명한다.</p><p><button class="link">출처 비교하기</button></p></div></section>
+      <section><h2>찾지 못한 내용</h2><div class="src"><p>서고에서 일하는 사람에게 따로 준 통행증이 있었는지는 확인하지 못했다.</p></div></section>
+      <section><h2>소설에 쓸 만한 소재</h2><div class="src"><p>종이 울린 뒤 서고에 갇힌 린이 새벽종까지 나갈 수 없는 상황.</p></div></section>
+      <section class="row"><button class="btn main" data-save>자료함에 저장</button><button class="btn" data-save>12화에 연결</button><button class="btn" data-go="image">자료 이미지 만들기</button></section>
+    </div></div>
+
+    <div class="scroll" data-v="image">
+     <div class="doc" data-pane="draw"><h1>이미지 만들기</h1>
+      <div class="kinds" role="group" aria-label="이미지 종류"><button class="btn" data-kind="cover">표지</button><button class="btn cur" data-kind="scene">삽화</button><button class="btn" data-kind="char">인물</button><button class="btn" data-kind="place">장소</button><button class="btn" data-kind="item">사물</button></div>
+      <section class="panelbox form" style="margin-top:16px"><label class="full">그릴 내용<textarea rows="3" id="prompt"></textarea></label>
+        <div class="full"><h2 style="margin-bottom:4px">함께 맞출 기준</h2><p class="muted" style="margin-bottom:12px">그릴 내용에 나온 설정을 찾아 넣었습니다. 필요 없는 것은 빼세요.</p><div class="base" id="base"></div></div>
+        <label>비율<select id="ratio"><option>세로 3:4</option><option>표지 2:3</option><option>가로 16:9</option></select></label>
+        <div class="full row"><button class="btn main" data-img>이미지 3장 만들기</button><span class="muted">예시 금액 $0.15. 기준 이미지와 비교 비용 포함</span></div></section>
+      <section><h2>결과</h2><div class="imgs"><button class="pic sel" aria-label="첫째 후보"><svg><use href="#arch"/></svg></button><button class="pic" aria-label="둘째 후보"><svg style="filter:hue-rotate(20deg)"><use href="#arch"/></svg></button><button class="pic" aria-label="셋째 후보"><svg style="filter:brightness(1.25)"><use href="#arch"/></svg></button></div><p class="muted" style="margin-top:8px">그림은 배치를 보여 주는 견본입니다.</p></section>
+      <section class="panelbox"><h2>첫째 후보를 기준과 비교</h2><div class="cmp"><span>머리</span><span>짧은 검은 머리</span><span>같음</span></div><div class="cmp"><span>옷</span><span>12화의 겨울 외투</span><span>같음</span></div><div class="cmp"><span>왼손</span><span>약지의 푸른 잉크 자국이 없음</span><b class="secret">다름</b></div><div class="cmp"><span>눈</span><span>등을 돌려 확인할 수 없음</span><span class="muted">안 보임</span></div>
+       <div class="row" style="margin-top:12px"><button class="btn main" data-fix>왼손만 고치기</button><button class="btn" data-save>그대로 12화에 넣기</button><button class="btn" data-save>기준 이미지로 지정</button><button class="btn" data-img>다시 만들기</button></div></section></div>
+     <div class="doc" data-pane="style" hidden><h1>작품 화풍</h1><p class="muted">이 작품의 표지, 삽화, 인물, 장소, 사물 그림에 모두 적용됩니다.</p>
+      <section class="panelbox"><div class="person"><span class="pic" style="display:block"><svg><use href="#arch"/></svg></span><div><h2>차가운 겨울밤</h2><div class="swatch" aria-label="대표 색"><i style="background:#142029"></i><i style="background:#34505f"></i><i style="background:#8fa9b5"></i><i style="background:#f0d78c"></i><i style="background:#1f4fa3"></i></div><label class="muted">그리는 방식<textarea rows="3">단순한 면으로 나눈 그림. 청회색을 바탕으로 쓰고, 빛은 등불 하나에서만 나온다.</textarea></label><label class="muted" style="display:block;margin-top:10px">피할 표현<textarea rows="2">사진 같은 질감, 화려한 장식, 그림 속 글자</textarea></label></div></div><div class="row" style="margin-top:14px"><button class="btn main" data-save>화풍 저장</button><button class="btn">다른 화풍 후보 보기</button></div></section></div>
+     <div class="doc" data-pane="old" hidden><h1>다시 볼 이미지</h1><p class="muted">만든 뒤에 기준이 바뀐 그림입니다. 그대로 써도 됩니다.</p>
+      <section class="panelbox"><div class="person"><span class="pic" style="display:block"><svg><use href="#lin"/></svg></span><div><h2>7화 삽화, 대필하는 린</h2><p>잉크 자국이 오른손에 있습니다. 어제 기준을 왼손으로 바꿨습니다.</p><div class="row" style="margin-top:14px"><button class="btn main" data-fix>새 기준으로 고치기</button><button class="btn" data-save>그대로 두기</button></div></div></div></section></div>
+    </div>
+  </main>
+
+  <aside class="right" aria-label="AI와 참고">
+    <div class="tabs"><button class="cur" data-tab="talk">대화</button><button data-tab="ref">참고</button><button data-tab="chk">점검</button><button class="end link" id="wide">넓게 보기</button></div>
+    <div class="talk" id="talk"></div>
+    <div class="talk" id="ref" hidden><p class="muted" style="margin-bottom:12px">12화에 나온 설정입니다. 12화 시점의 내용만 보여 줍니다.</p>
+      <div class="ref"><h3><button class="link" data-open="lin">린</button></h3><p>스승의 이름이 누군가에게 지워졌음을 안다. 겁이 날수록 말이 짧아진다. 왼손 약지에 푸른 잉크 자국.</p></div>
+      <div class="ref"><h3>칼리안 황제</h3><p>명령할 때 상대의 이름을 부르지 않는다.</p></div>
+      <div class="ref"><h3><button class="link" data-open="time">스승</button></h3><p>제국력 307년 겨울, 5년 전에 죽었다.</p></div>
+      <div class="ref"><h3><button class="link" data-open="rules">지켜야 할 세계 규칙</button></h3><p>지워진 이름은 다음 날 아침 사람에게서도 지워진다. 필경사는 자기 이름을 지울 수 없다.</p></div>
+      <button class="btn">설정이나 자료 고정하기</button></div>
+    <div class="talk" id="chk" hidden><p>이 회차를 세계 규칙, 등장 설정, 연표, 이전 회차와 비교합니다.</p><p class="muted" style="margin:6px 0 14px">AI 비용이 듭니다.</p><button class="btn main" data-check>12화 점검하기</button></div>
+    <div class="say"><textarea rows="2" aria-label="AI에게 요청" id="say"></textarea><button class="btn main">보내기</button></div>
+  </aside>
+</section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const V={
+ write:{t:'12화 잉크가 마르기 전에',m:'저장됨. 3,214 / 5,000자',a:'<button class="btn opt">이력</button><button class="btn opt" data-check>일관성 점검</button><button class="btn" data-go="finish">회차 완료</button>',l:'<button class="vol" aria-expanded="true">2권 황도의 겨울<span>5화</span></button><div><button><i>9화</i>봉인된 서고</button><button><i>10화</i>거짓 계보</button><button><i>11화</i>눈 위의 발자국</button><button class="cur"><i>12화</i>잉크가 마르기 전에</button><button><i>13화</i>제목 없음</button></div><button class="vol" aria-expanded="false">1권 지워진 스승<span>8화</span></button><div hidden><button><i>1화</i>마지막 필경사</button><button><i>2화</i>이름 없는 장부</button><button><i>3화</i>왼손잡이</button><button><i>4화</i>겨울 손님</button><button><i>5화</i>타다 만 책</button><button><i>6화</i>서고의 열쇠</button><button><i>7화</i>대필</button><button><i>8화</i>외발자국</button></div>',p:'이 장면에서 린이 숨기는 것은?'},
+ plot:{t:'플롯과 복선',m:'',a:'',l:'<h2>권</h2><button>1권 지워진 스승</button><button class="cur">2권 황도의 겨울</button><button>3권 계획 없음</button>',p:'15화까지 긴장이 이어지게 하려면?',ask:'늦어진 복선을 12화에서 회수할 방법은?',ans:'칼리안의 젖은 외투를 이용할 수 있습니다. 린이 한쪽 장화만 젖지 않은 것을 보면, 발자국의 주인이 황제가 아님을 눈치챕니다.',b:'12화 장면에 추가'},
+ bible:{t:'설정집',m:'',a:'',l:'<h2>작품 전체</h2><button data-sub="rules">세계 규칙</button><button data-sub="time">연표</button><h2>인물</h2><button class="cur" data-sub="lin">린</button><button>칼리안 황제</button><button>스승</button><h2>장소</h2><button>황실 서고</button><h2>사물</h2><button>지우는 펜</button><h2>세력</h2><button>기록청</button><h2>용어</h2><button>인정과 파루</button>',p:'린의 말투를 더 구체적으로 정해 줘',ask:'린의 약점을 하나 제안해 줘',ans:'자기 이름을 소리 내어 말하지 못합니다. 이름을 묻는 사람에게는 늘 직책으로 답합니다.',b:'설정에 추가'},
+ research:{t:'자료 조사',m:'',a:'',l:'<h2>조사</h2><button class="cur">한양의 야간 통행금지</button><button>필사 도구와 잉크</button><h2>메모와 파일</h2><button>서고 구조 스케치</button>',p:'이 자료를 12화에 어떻게 쓸까?',ask:'12화에 쓸 만한 부분만 골라 줘',ans:'종이 울리면 서고의 문도 잠기는 것으로 바꾸면 황제와 린이 새벽까지 함께 갇힙니다. 실제 역사에서 확인된 내용은 아닙니다.',b:'메모로 저장'},
+ image:{t:'이미지',m:'',a:'',l:'<h2>만들기</h2><button class="cur" data-sub="draw">이미지 만들기</button><button data-sub="style">작품 화풍</button><button data-sub="old">다시 볼 이미지 1</button><h2>보관함</h2><button>표지</button><button>삽화</button><button>인물</button><button>장소</button><button>사물</button>',p:'더 쓸쓸한 분위기로 바꿔 줘',ask:'그림 설명을 더 쓸쓸하게 바꿔 줘',ans:'등불 하나를 꺼진 등불 여러 개 사이에 두고, 필경사를 화면 아래쪽에 작게 배치합니다.',b:'그릴 내용에 반영'},
+};
+V.finish={...V.write,t:'12화 정리',m:'',a:''};
+let v='home',ai=false;
+const acts=(b)=>`<div class="row"><button class="btn main" data-yes>${b}</button><button class="btn">고쳐서 수락</button><button class="btn" data-no>거절</button></div>`;
+const orig=$('#target').textContent,fresh='문이 열리는 소리는 나지 않았다. 등불이 한 번 누웠다 일어났고, 린의 펜 끝에서 떨어진 잉크가 황제의 이름 위로 번졌다.';
+const basis='<p class="basis">참고: 세계 규칙 3개, <button class="link" data-ref>린</button>, <button class="link" data-ref>칼리안 황제</button>, <button class="link" data-ref>11화 끝부분</button><br>비용 약 $0.06</p>';
+function talk(mode){const d=V[v];$('#talk').innerHTML=mode==='sug'?`<p class="ask">선택한 문장을 다듬어 줘</p><p class="sug">${fresh}</p>${acts('수락')}${basis}`:mode==='draft'?`<p class="ask">다음 장면 초안을 써 줘</p><p class="sug">린은 펜을 내려놓고 계보를 자기 쪽으로 당겼다. 황제의 손가락이 가리킨 줄에는 잉크가 유난히 짙었다. 누군가 이미 한 번 지우려다 그만둔 자국이었다.<br><br>“폐하께서는 이 이름을 읽어 보셨습니까?”<br><br>칼리안이 처음으로 시선을 피했다. 린은 등불을 가까이 옮겼다. 번진 획 아래로 익숙한 글자가 떠올랐다. 매일 아침 출근부에 쓰는, 자기 이름이었다.</p>${acts('원고에 넣기')}${basis}`:d&&d.ask?`<p class="ask">${d.ask}</p><p class="sug">${d.ans}</p>${acts(d.b)}`:'<p class="muted">원고에서 문장을 고르거나 아래에 물어보세요. 지금 쓰는 회차와 설정을 함께 읽고 답합니다.</p>'}
+const K={
+ cover:['검은 용의 그림자 아래 서고 문 앞에 선 린. 제목이 들어갈 위쪽은 비워 둔다.',['style','lin','lib'],1],
+ scene:['자정의 황실 서고. 등불 하나만 켜진 책상 앞에 린이 앉아 있다. 뒤에서 문이 열린다.',['style','lin','lib'],0],
+ char:['린의 정면 상반신. 겨울 외투를 입고 왼손이 보이게 한다.',['style','lin'],0],
+ place:['황실 서고 내부. 사람 없이 높은 책장과 책상 하나가 보인다.',['style','lib'],2],
+ item:['지우는 펜. 어두운 책상 위에 놓여 있고 촉에 푸른 잉크가 맺혀 있다.',['style','pen'],0]};
+const B={style:['arch','작품 화풍','차가운 겨울밤'],lin:['lin','린','12화의 겨울 외투'],lib:['arch','황실 서고','밤, 등불 하나'],pen:['','지우는 펜','기준 이미지 없음. 글로만 맞춤']};
+function kind(k){const[p,b,x]=K[k];$$('[data-kind]').forEach(e=>e.classList.toggle('cur',e.dataset.kind===k));$('#prompt').value=p;$('#ratio').selectedIndex=x;$('#base').innerHTML=b.map(i=>`<label><input type="checkbox" checked><span class="pic">${B[i][0]?`<svg><use href="#${B[i][0]}"/></svg>`:''}</span><span><b>${B[i][1]}</b><br><span class="muted">${B[i][2]}</span></span></label>`).join('')}
+function sub(n){const p=$(`[data-pane="${n}"]`);[...p.parentNode.children].forEach(e=>e.hidden=e!==p);$$('.list [data-sub]').forEach(e=>e.classList.toggle('cur',e.dataset.sub===n));p.parentNode.scrollTop=0}
+let fixed=false;
+function check(){if(v!=='write')go('write');openAI(true);tab('chk');$('#sheet').classList.remove('sug-on');
+ if(fixed)return clear('찾은 충돌이 없습니다.');
+ $('#old').innerHTML='<mark>삼 년 전</mark>';
+ $('#chk').innerHTML='<p class="muted" style="margin-bottom:12px">12화를 세계 규칙, 등장 설정, 연표와 비교했습니다. 1곳이 어긋납니다.</p><div class="warn"><h3>스승이 죽은 때가 다릅니다</h3><dl><dt>원고</dt><dd>삼 년 전에 죽은 스승</dd><dt>연표</dt><dd>307년 겨울 스승의 죽음. 지금은 312년 겨울이라 5년 전</dd></dl><div class="row"><button class="btn main" data-res="text">‘오 년 전’으로 고치기</button><button class="btn" data-res="bible">연표 고치기</button><button class="btn" data-res="ok">의도한 것</button></div></div>'}
+function clear(t){$('#chk').innerHTML=`<div class="warn ok"><h3>${t}</h3><p class="muted">점검한 범위: 세계 규칙 3개, 등장 설정 4개, 연표 4개. AI가 모든 충돌을 찾지는 못할 수 있습니다.</p></div>`}
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+function openAI(on,wide=false){ai=on;$('#space').classList.toggle('ai',on);$('#space').classList.toggle('wide',on&&wide);$('#aiBtn').textContent=on?'AI 닫기':'AI 열기';$('#wide').textContent=wide?'좁게 보기':'넓게 보기'}
+function tab(n){$$('[data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===n));$('#talk').hidden=n!=='talk';$('#ref').hidden=n!=='ref';$('#chk').hidden=n!=='chk'}
+function fold(f){const b=$('#foldBtn');$('#space').classList.toggle('fold',f);b.textContent=f?'목록 열기':'목록 닫기';b.setAttribute('aria-expanded',!f)}
+function go(n){v=n;const h=n==='home';$('#home').hidden=!h;$('#space').hidden=h;history.replaceState(null,'','#'+n);
+ if(h)return;const d=V[n];$('#title').textContent=d.t;$('#meta').textContent=d.m;$('#acts').innerHTML=d.a;$('#list').innerHTML=d.l;$('#say').placeholder=d.p;
+ $$('[data-v]').forEach(e=>e.hidden=e.dataset.v!==n);$$('.nav button').forEach(b=>b.classList.toggle('cur',b.dataset.go===(n==='finish'?'write':n)));
+ $('#sheet').classList.remove('sug-on');openAI(ai&&n!=='finish');tab('talk');talk();if(n==='bible')sub('lin');if(n==='image'){sub('draw');kind('scene')}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go)go(d.go);
+ else if(d.home){$('#homeMain').hidden=d.home!=='main';$('#homeAdmin').hidden=d.home!=='admin'}
+ else if('sug'in d){$('#sheet').className='sheet sug-on';openAI(true);tab('talk');talk('sug')}
+ else if('draft'in d){$('#sheet').classList.remove('sug-on');openAI(true,true);tab('talk');talk('draft')}
+ else if('yes'in d){if($('#sheet').classList.contains('sug-on')){$('#target').textContent=fresh;$('#sheet').className='sheet took'}toast('반영했습니다. 이력에서 되돌릴 수 있습니다.');$('#space').classList.contains('wide')&&openAI(true);v==='write'&&talk()}
+ else if('no'in d){$('#sheet').classList.remove('sug-on');$('#talk').innerHTML='<p class="muted">제안을 거절했습니다. 원고는 그대로입니다.</p>'}
+ else if('ref'in d)tab('ref');
+ else if(d.sub){sub(d.sub);if(innerWidth<=760)fold(true)}
+ else if(d.open){go('bible');sub(d.open)}
+ else if(d.kind)kind(d.kind);
+ else if(d.imgOf){go('image');kind(d.imgOf)}
+ else if('check'in d)check();
+ else if('fix'in d)toast('기준을 넣어 그 부분만 고치는 중입니다. 원본은 남습니다.');
+ else if(d.res){if(d.res==='bible'){go('bible');sub('time')}else{fixed=true;$('#old').textContent=d.res==='text'?'오 년 전':'삼 년 전';clear(d.res==='text'?'원고를 고쳤습니다.':'의도한 것으로 기록했습니다. 다시 알리지 않습니다.')}}
+ else if(d.tab)tab(d.tab);
+ else if('done'in d){go('write');toast('12화를 완료했습니다.')}
+ else if('save'in d)toast('저장했습니다.');
+ else if('img'in d)toast('이미지를 만드는 중입니다. 다른 화면에서 계속 쓸 수 있습니다.');
+ else if(b.id==='aiBtn')openAI(!ai);
+ else if(b.id==='foldBtn')fold(!$('#space').classList.contains('fold'));
+ else if(b.closest('.list')&&!b.classList.contains('vol')&&!b.closest('.list').querySelector('[data-sub]')){$$('.list .cur').forEach(x=>x.classList.remove('cur'));b.classList.add('cur');if(innerWidth<=760)fold(true)}
+ else if(b.classList.contains('vol')){const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);b.nextElementSibling.hidden=!o}
+ else if(b.id==='wide')openAI(true,!$('#space').classList.contains('wide'));
+ else if(b.parentNode.className==='imgs'){$$('.imgs button').forEach(x=>x.classList.toggle('sel',x===b))}
+});
+if(innerWidth<=760)fold(true);
+go(V[location.hash.slice(1)]?location.hash.slice(1):'home');
+</script>
+</body>
+</html>

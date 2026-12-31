@@ -1,6 +1,6 @@
 // 사용: node .forge/checks/check-docs.mjs <trace|schema|mermaid|links>
 import fs from 'node:fs'; import path from 'node:path'; import {createRequire} from 'node:module';
-const D='docs', F=['README.md','01-requirements.md','02-user-flows.md','03-ai-design.md','04-data-model.md','05-architecture-security.md','06-roadmap.md'];
+const D='docs', F=['README.md','01-requirements.md','02-user-flows.md','03-ai-design.md','04-data-model.md','05-architecture-security.md','06-roadmap.md','07-screens.md'];
 const errs=[]; const bad=(c,m)=>{if(!c)errs.push(m)};
 const T={}; for(const f of F){const p=path.join(D,f); if(!fs.existsSync(p)){errs.push('없음: '+p);T[f]=''} else T[f]=fs.readFileSync(p,'utf8')}
 const ids=s=>new Set(s.match(/F-[A-Z]+-\d+/g)||[]);

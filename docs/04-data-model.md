@@ -32,6 +32,7 @@ erDiagram
 ## 규칙
 
 - ID는 UUIDv7 문자열, 시각은 UTC 기준 epoch 밀리초 정수다. 표시할 때만 한국 시간으로 바꾼다.
+- 한글은 저장과 검색 전에 NFC로 정규화한다. macOS 파일 이름처럼 자모가 분리된 글(NFD)은 화면에서는 같아 보여도 검색되지 않는다.
 - 금액은 100만분의 1달러 정수다. 부동소수점을 쓰지 않는다.
 - 연결할 때마다 `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=5000`을 설정한다. `FULL`은 저장을 확인한 원고가 정전으로 사라지지 않게 하려는 선택이다.
 - AI 호출이나 파일 처리를 하는 동안 DB 트랜잭션을 열어 두지 않는다.
@@ -42,6 +43,8 @@ erDiagram
 ## 스키마
 
 ### 계정
+
+`users`, `passkeys`, `sessions`는 필요한 정보를 보여 주는 설계다. 구현할 때는 Better Auth가 만드는 `users`, `session`, `account`, `passkey`, `verification` 테이블을 쓰고 `role`, `status`, `monthlyLimitMicros`를 추가 열로 둔다. 추가 열의 기본값은 DB가 아니라 앱에서 채워진다. 나머지 스키마가 이 구성에서 그대로 실행되는 것을 확인했다.
 
 ```sql
 CREATE TABLE users (
