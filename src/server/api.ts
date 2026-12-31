@@ -1,4 +1,5 @@
 import "./routes/accounts.ts";
+import "./routes/works.ts";
 import { authHandler, readUser } from "./auth.ts";
 import { dispatch } from "./http.ts";
 
