@@ -62,6 +62,28 @@ npm run worker                      # 다른 터미널에서. AI 작업과 백�
 
 `docker compose build && docker compose up -d`. DB 구조가 바뀌면 바꾸기 전에 사본을 만들고, 실패하면 되돌린다.
 
+## Docker 없이 운영 Mac에 올리기
+
+pm2와 Caddy가 이미 도는 Mac에 다른 앱과 함께 올리는 방법이다. 웹은 `127.0.0.1:4400`에서만 받고, 바깥 연결과 인증서는 Caddy가 맡는다. 데이터와 비밀 값은 서버의 `~/workspace/story-ai-production`에 있고 배포해도 바뀌지 않는다.
+
+1. 프로젝트 폴더에 `.env.deploy`를 만든다. Git에는 올라가지 않는다.
+   ```sh
+   DEPLOY_SSH_HOST=서버의-ssh-별칭
+   DEPLOY_ORIGIN=https://write.example.com
+   DEPLOY_NODE_DIR=서버-홈에서-본/node-24/bin
+   ```
+2. `deploy/site.caddy`의 도메인을 바꿔 서버의 Caddy 설정에 넣고, `caddy validate` 후 `caddy reload`한다.
+3. 커밋한 뒤 `task release`. 새 버전도 같은 명령으로 올린다.
+4. 처음 한 번 `task release:owner`로 소유자 등록 주소를 받는다. AI 키 파일은 서버의 `secrets` 폴더에 넣는다.
+
+빌드가 실패하면 켜져 있는 앱은 그대로다. 새 버전이 응답하지 않으면 이전 버전으로 되돌리지만, DB 구조는 되돌리지 않는다. 바꾸기 전 사본은 `data/backup`에 있다.
+
+```
+커밋 확인 → 서버로 전송 → 빌드 → DB 준비 → 전환 → 접속 확인 → 이전 버전 정리
+                            ↓ 실패                  ↓ 실패
+                       기존 앱 유지            이전 버전으로 복귀
+```
+
 ## 백업과 복원
 
 작업자가 매일 DB 사본을 만들고 검사한다. 하지만 같은 디스크에 있으므로 **외부 저장소를 연결해야 백업이 완성된다.**

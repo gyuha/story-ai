@@ -1,0 +1,8 @@
+# 운영 Mac의 Caddy 사이트 설정 견본. 도메인을 바꿔 sites 폴더에 넣는다.
+write.example.com {
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:4400 {
+    # 로그인 시도 제한이 보는 접속 IP. 방문자가 보낸 값은 덮어쓴다.
+    header_up Cf-Connecting-Ip {remote_host}
+  }
+}

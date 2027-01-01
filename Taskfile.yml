@@ -92,6 +92,19 @@ tasks:
     desc: 모두 끈다. 데이터는 남는다
     cmd: docker compose down
 
+  # 운영 Mac (Docker 없이 pm2와 Caddy, 설정은 .env.deploy)
+  release:
+    desc: 지금 커밋을 운영 Mac에 배포한다. 실패하면 이전 버전으로 되돌린다
+    cmd: deploy/release.sh
+  release:owner:
+    desc: "운영 Mac의 소유자 등록 주소를 만든다. 월 한도 지정: task release:owner -- 30"
+    interactive: true
+    cmd: deploy/release.sh owner setup {{.CLI_ARGS | default "50"}}
+  release:owner:password:
+    desc: 운영 Mac에서 소유자의 이메일과 비밀번호를 정한다
+    interactive: true
+    cmd: deploy/release.sh owner password
+
   # 위 작업이 안에서 쓰는 것
   web:dev: { internal: true, cmd: npm run dev }
   web: { internal: true, cmd: npm start }
