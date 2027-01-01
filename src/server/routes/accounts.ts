@@ -22,8 +22,7 @@ route("GET", "/me", {}, ({ user }) => ({
   hasPassword: !!db().prepare("SELECT 1 FROM account WHERE userId=? AND providerId='credential'").get(user.id),
   passkeys: db().prepare("SELECT id,name,createdAt FROM passkey WHERE userId=? ORDER BY createdAt").all(user.id),
 }));
-route("POST", "/me/password", { body: z.object({ current: z.string().max(200), next: z.string().min(12, "비밀번호는 12자 이상이어야 합니다.").max(200) }) }, async ({ req, body, user }) => {
-  if (user.role === "owner") throw bad("소유자 계정은 패스키만 사용합니다.");
+route("POST", "/me/password", { body: z.object({ current: z.string().max(200), next: z.string().min(12, "비밀번호는 12자 이상이어야 합니다.").max(200) }) }, async ({ req, body }) => {
   try { return await auth().api.changePassword({ body: { currentPassword: body.current, newPassword: body.next, revokeOtherSessions: true }, headers: req.headers, asResponse: true }); }
   catch { throw bad("현재 비밀번호를 확인하세요."); }
 });

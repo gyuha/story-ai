@@ -12,7 +12,7 @@ const free = (p: number) => new Promise<boolean>((r) => { const s = net.createSe
 let port = 20_000 + (process.pid % 2000) * 10; while (!(await free(port))) port++;
 export const ORIGIN = `http://localhost:${port}`, PW = "correct-horse-battery";
 Object.assign(process.env, { DATA_DIR: path.join(DIR, "data"), SECRETS_DIR: path.join(DIR, "secrets"), AUTH_SECRET: "test-Secret-0123456789-abcdefghijklmnop", APP_ORIGIN: ORIGIN, AI_FAKE: "1", AI_FAKE_OK: "1" });
-const dbm = await import("../../src/server/db.ts"); await dbm.migrate();
+const dbm = await import("../../src/server/db.ts"); if (!dbm.DATA_DIR.startsWith(DIR)) throw new Error(`시험이 임시 폴더가 아닌 DB를 열려고 합니다: ${dbm.DATA_DIR}`); await dbm.migrate();
 export const { db } = dbm;
 const { createLink } = await import("../../src/server/auth.ts");
 export const link = (purpose: "invite" | "owner_setup" = "invite") => createLink(purpose, { limit: 20_000_000, hours: 1 });

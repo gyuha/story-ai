@@ -15,6 +15,8 @@ npm start                           # 웹 http://localhost:4400
 npm run worker                      # 다른 터미널에서. AI 작업과 백업을 맡는다
 ```
 
+[Task](https://taskfile.dev)가 있으면 `task setup`, `task owner`, `task start`로 같은 일을 한다. 전체 목록은 `task`.
+
 소유자 등록 주소는 패스키를 쓸 브라우저에서 연다. 키가 없어도 AI를 뺀 기능은 모두 동작한다. AI 화면만 살펴보려면 웹과 작업자를 모두 `AI_FAKE=1 AI_FAKE_OK=1`로 켠다. 정해진 가짜 답이 나오고 비용은 들지 않는다. 가짜 비용 기록이 남으므로 `DATA_DIR`을 다른 폴더로 지정해서 쓴다.
 
 ## AI 연결
@@ -75,9 +77,13 @@ restic restore latest --target /tmp/back
 DATA_DIR=빈폴더 node scripts/restore.ts <꺼낸 폴더의 day-날짜.db> <꺼낸 폴더의 files>
 ```
 
+## 소유자를 비밀번호로 쓰기
+
+패스키 대신 이메일과 비밀번호를 쓰려면 서버에서 `node scripts/owner.ts password`를 실행한다(Docker는 `docker compose exec web` 뒤에 붙인다). 소유자가 없으면 만들고, 있으면 이메일과 비밀번호를 바꾼 뒤 기존 로그인을 모두 끊는다. 패스키는 그대로 둔다. 공개 도메인에서는 패스키가 더 안전하다. 비밀번호를 쓴다면 암호 관리자가 만든 긴 것을 쓴다.
+
 ## 로그인할 수 없을 때
 
-소유자는 서버에서 `node scripts/owner.ts recover`로 새 등록 주소를 받는다. 지인의 복구 주소는 소유자가 화면에서 만든다. 이전 패스키와 로그인은 모두 지워진다.
+소유자는 서버에서 `node scripts/owner.ts recover`로 새 등록 주소를 받는다. 지인의 복구 주소는 소유자가 화면에서 만든다. 이전 패스키, 비밀번호, 로그인은 모두 지워진다.
 
 ## 시험
 

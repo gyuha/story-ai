@@ -106,12 +106,32 @@ function build() {
 let instance: ReturnType<typeof build> | undefined;
 export const auth = () => (instance ??= build());
 
-/** 잃어버린 기기로 다시 들어오지 못하게 이전 패스키와 로그인을 모두 지운다. */
+/** 잃어버린 기기나 새어 나간 비밀번호로 다시 들어오지 못하게 이전 로그인 수단을 모두 지운다. */
 function resetAccess(userId: string) {
   db().transaction(() => {
     db().prepare("DELETE FROM passkey WHERE userId=?").run(userId);
+    db().prepare("DELETE FROM account WHERE userId=? AND providerId='credential'").run(userId);
     db().prepare("DELETE FROM session WHERE userId=?").run(userId);
   })();
+}
+
+const hashPassword = async (password: string) => (await auth().$context).password.hash(password);
+function putPassword(userId: string, hashed: string) {
+  const now = new Date().toISOString(), done = db().prepare("UPDATE account SET password=?, updatedAt=? WHERE userId=? AND providerId='credential'").run(hashed, now, userId);
+  if (!done.changes) db().prepare("INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,'credential',?,?,?,?)").run(newId(), userId, userId, hashed, now, now);
+}
+
+/** 서버 명령에서만 부른다. 소유자가 없으면 만들고, 있으면 이메일과 비밀번호를 바꾼다. 패스키는 그대로 두고 로그인은 모두 끊는다. */
+export async function setOwnerPassword(email: string, password: string): Promise<"created" | "changed"> {
+  const hashed = await hashPassword(password), now = new Date().toISOString();
+  return db().transaction(() => {
+    const owner = db().prepare("SELECT id FROM users WHERE role='owner'").pluck().get() as string | undefined, id = owner ?? newId();
+    if (db().prepare("SELECT 1 FROM users WHERE email=? AND id<>?").get(email, id)) throw new Error("다른 사용자가 쓰고 있는 이메일입니다.");
+    if (owner) db().prepare("UPDATE users SET email=?, updatedAt=? WHERE id=?").run(email, now, id);
+    else db().prepare("INSERT INTO users(id,name,email,emailVerified,createdAt,updatedAt,role,status,monthlyLimitMicros) VALUES(?,'소유자',?,0,?,?,'owner','active',50000000)").run(id, email, now, now);
+    putPassword(id, hashed); db().prepare("DELETE FROM session WHERE userId=?").run(id);
+    return owner ? "changed" as const : "created" as const;
+  }).immediate();
 }
 
 export async function joinWithPassword(req: Request, b: { token: string; email: string; name: string; password: string }): Promise<Response> {
@@ -123,10 +143,8 @@ export async function joinWithPassword(req: Request, b: { token: string; email: 
   if (!link) return fail(403, "링크가 만료됐거나 이미 사용됐습니다.");
   try {
     if (link.purpose === "recovery") {
-      const id = link.user_id!, ctx = await auth().$context, pw = await ctx.password.hash(b.password), now = new Date().toISOString();
-      resetAccess(id);
-      const done = db().prepare("UPDATE account SET password=?, updatedAt=? WHERE userId=? AND providerId='credential'").run(pw, now, id);
-      if (!done.changes) db().prepare("INSERT INTO account(id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES(?,?,'credential',?,?,?,?)").run(newId(), id, id, pw, now, now);
+      const id = link.user_id!, pw = await hashPassword(b.password);
+      resetAccess(id); putPassword(id, pw);
       const email = db().prepare("SELECT email FROM users WHERE id=?").pluck().get(id) as string;
       return await auth().api.signInEmail({ body: { email, password: b.password }, headers: req.headers, asResponse: true });
     }

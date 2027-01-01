@@ -47,7 +47,7 @@ export function Join() {
     {fresh ? <div className="stack">
       <Field label="이름"><input value={who.name} maxLength={50} autoComplete="name" onChange={(e) => setWho({ ...who, name: e.target.value })} /></Field>
       <Field label="이메일"><input type="email" value={who.email} autoComplete="username" onChange={(e) => setWho({ ...who, email: e.target.value })} /></Field>
-    </div> : <p>{a.email} 계정의 로그인 수단을 새로 등록합니다. 이전 패스키와 로그인은 모두 지워집니다.</p>}
+    </div> : <p>{a.email} 계정의 로그인 수단을 새로 등록합니다. 이전 패스키, 비밀번호, 로그인은 모두 지워집니다.</p>}
     {a.purpose === "invite" && <section className="panelbox"><h2>가입하기 전에</h2>
       <ul className="plain"><li>서버를 관리하는 소유자는 서버 파일을 직접 열어 원고를 볼 수 있습니다. 화면에는 다른 사람의 원고를 여는 기능이 없습니다.</li>
         <li>AI 기능을 쓰면 요청에 필요한 원고 일부와 설정이 고른 제공사로 전송됩니다. 쓰지 않으면 보내지 않습니다.</li>

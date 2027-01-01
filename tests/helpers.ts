@@ -13,6 +13,8 @@ process.env.AI_FAKE ??= "1";
 process.on("exit", () => fs.rmSync(DIR, { recursive: true, force: true }));
 
 const dbm = await import("../src/server/db.ts");
+// db.ts를 이 파일보다 먼저 불러오면 경로가 실제 data 폴더로 굳는다. 쓰기 전에 멈춘다.
+if (!fs.realpathSync(path.dirname(dbm.DATA_DIR)).startsWith(fs.realpathSync(os.tmpdir()))) throw new Error(`시험이 임시 폴더가 아닌 DB를 열려고 합니다: ${dbm.DATA_DIR}`);
 await dbm.migrate();
 export const { db, newId, setSetting } = dbm;
 export const { createLink } = await import("../src/server/auth.ts");

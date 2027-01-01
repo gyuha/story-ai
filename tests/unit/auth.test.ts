@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { call, cookieOf, createLink, db, person, PW, ORIGIN } from "../helpers.ts";
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { call, cookieOf, createLink, db, DIR, person, PW, ORIGIN } from "../helpers.ts";
+import { open } from "../../src/server/db.ts";
 
 const token = (limit = 1e6, hours = 1) => createLink("invite", { limit, hours }).split("#")[1];
 const join = (t: string, email: string, x: object = {}) => call("POST", "/join", { token: t, email: `${email}@example.test`, name: email, password: PW, ...x });
@@ -35,13 +39,17 @@ test("F-AUTH-2 비밀번호 로그인과 연속 실패 제한", async () => {
   const many = await Promise.all(Array.from({ length: 14 }, () => call("POST", "/auth/sign-in/email", { email: "kim@example.test", password: "wrong-password-1" })));
   assert.ok(many.filter((x) => x.status === 429).length >= 4);
 });
-test("F-AUTH-2 소유자는 비밀번호로 등록할 수 없다", async () => {
+test("F-AUTH-2 소유자는 웹에서 비밀번호로 등록할 수 없다", async () => {
   const t = createLink("owner_setup", { limit: 1, hours: 1 }).split("#")[1];
   assert.equal((await call("POST", "/access", { token: t })).data.passkeyOnly, true);
   assert.equal((await join(t, "boss")).status, 400);
   const rec = createLink("recovery", { userId: owner.id, hours: 1 }).split("#")[1];
   assert.equal((await join(rec, "")).status, 400);
-  await owner.post("/me/password", { current: PW, next: "another-long-password" }, 400);
+});
+test("F-AUTH-2 소유자가 없으면 서버 명령이 새로 만든다", async () => {
+  const dir = fs.mkdtempSync(path.join(DIR, "new-")), env = { ...process.env, DATA_DIR: dir }; assert.equal(spawnSync("node", ["scripts/migrate.ts"], { env }).status, 0);
+  const r = spawnSync("node", ["scripts/owner.ts", "password"], { input: "a@example.test\nnew-owner-password\nnew-owner-password\n", encoding: "utf8", env }); assert.equal(r.status, 0, r.stderr);
+  const d = open(path.join(dir, "app.db")); assert.deepEqual(d.prepare("SELECT email,role,status,(SELECT count(*) FROM account WHERE userId=users.id) AS n FROM users").all(), [{ email: "a@example.test", role: "owner", status: "active", n: 1 }]); d.close();
 });
 test("F-AUTH-3 지인은 소유자가 만든 링크로 복구하고 이전 로그인은 끊긴다", async () => {
   const lee = await person("lee");
@@ -79,4 +87,16 @@ test("F-AUTH-1 가입하는 동안 다른 저장이 끼어들어도 가입과 �
   const watch = setInterval(() => { open ||= db().inTransaction; }, 1), other = new (await import("better-sqlite3")).default(process.env.DATA_DIR + "/app.db"), theirs = setInterval(() => other.prepare("INSERT INTO settings(key,value_json,updated_at) VALUES('other','1',1) ON CONFLICT(key) DO UPDATE SET updated_at=updated_at+1").run(), 5);
   try { for (let i = 0; i < 4; i++) await person(`mix${i}`); } finally { clearInterval(mine); clearInterval(watch); clearInterval(theirs); other.close(); }
   assert.equal(open, false, "비동기 작업 사이에 열린 트랜잭션이 없어야 한다"); assert.ok((db().prepare("SELECT updated_at FROM settings WHERE key='mix'").pluck().get() as number) > 5);
+});
+// 소유자의 로그인을 끊으므로 마지막에 둔다.
+test("F-AUTH-2 소유자의 이메일과 비밀번호는 서버 명령으로만 정한다", async () => {
+  const run = (...lines: string[]) => spawnSync("node", ["scripts/owner.ts", "password"], { input: lines.join("\n") + "\n", encoding: "utf8", env: process.env });
+  const login = (email: string, password: string) => call("POST", "/auth/sign-in/email", { email, password }), all = () => db().prepare("SELECT count(*) FROM users").pluck().get(), n = all(), boss = await person("boss2");
+  for (const bad of [["주소아님", "new-owner-password", "new-owner-password"], ["me@example.test", "short", "short"], ["me@example.test", "new-owner-password", "new-owner-passwore"], ["boss2@example.test", "new-owner-password", "new-owner-password"], ["me@example.test"]]) assert.equal(run(...bad).status, 1, bad.join());
+  assert.equal((await login("owner@example.test", PW)).status, 200, "잘못 입력하면 바뀌지 않는다");
+  db().prepare("INSERT INTO passkey(id,publicKey,userId,credentialID,counter,deviceType,backedUp) VALUES('pk','k',?,'c',0,'x',0)").run(owner.id);
+  const r = run("Me@Example.test", "new-owner-password", "new-owner-password"); assert.equal(r.status, 0, r.stderr); assert.ok(!(r.stdout + r.stderr).includes("new-owner-password"));
+  await owner.get("/me", 401); assert.equal((await login("owner@example.test", PW)).status, 401); const ok = await login("me@example.test", "new-owner-password"); assert.equal(ok.status, 200); await boss.get("/me");
+  const me = (await call("GET", "/me", undefined, { cookie: cookieOf(ok) })).data; assert.deepEqual([me.role, me.passkeys.length, all()], ["owner", 1, (n as number) + 1]);
+  assert.equal((await call("POST", "/me/password", { current: "new-owner-password", next: PW }, { cookie: cookieOf(ok) })).status, 200);
 });
