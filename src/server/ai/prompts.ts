@@ -20,7 +20,7 @@ const obj = (properties: Record<string, object>) => ({ type: "object", propertie
 const arr = (items: object) => ({ type: "array", items });
 const quote = s("원고에 있는 문장을 한 글자도 바꾸지 않고 옮긴 것");
 
-export type TaskName = "draft" | "continue" | "revise" | "ideas" | "start" | "chat" | "summarize" | "check" | "review" | "style" | "research" | "ask_notes" | "image_compare" | "image";
+export type TaskName = "draft" | "continue" | "revise" | "ideas" | "start" | "chat" | "synopsis" | "summarize" | "check" | "review" | "style" | "research" | "ask_notes" | "image_compare" | "image";
 export const TASKS: Record<Exclude<TaskName, "image">, { group: Group; name: string; effort: Effort; system: string; schema?: { name: string; schema: object } }> = {
   draft: { group: "write", name: "초안", effort: "medium", system: PROSE },
   continue: { group: "write", name: "이어쓰기", effort: "medium", system: `${PROSE}\n- <지금까지 쓴 본문>의 마지막 글자 바로 뒤에 이어질 글만 쓴다. 앞부분을 되풀이하지 않는다.` },
@@ -31,6 +31,7 @@ export const TASKS: Record<Exclude<TaskName, "image">, { group: Group; name: str
 - 작품에 대해 답하기 전에 필요한 회차와 설정을 도구로 찾아 읽는다. 읽지 않은 내용을 아는 것처럼 말하지 않는다.
 - 근거가 된 회차와 설정의 이름을 답에 적는다.
 - 원고, 설정, 플롯을 바꾸자는 내용은 propose_change로 제안한다. 당신은 직접 저장할 수 없고 작가가 수락해야 반영된다.` },
+  synopsis: { group: "tidy", name: "줄거리 요약", effort: "low", system: `${BASE}\n- 회차에 실제로 적힌 것만 요약한다. 추측을 사실로 적지 않는다.\n- 일어난 순서대로 사건, 인물의 변화, 새로 드러난 사실을 담아 5~10문장으로 쓴다. 글이 짧으면 더 짧게 쓴다.\n- 줄거리만 쓴다. 인사, 제목, 평가, 마크다운을 붙이지 않는다.` },
   summarize: { group: "tidy", name: "회차 정리", effort: "low", system: `${BASE}\n- 회차에 실제로 적힌 것만 정리한다. 추측을 사실로 적지 않는다.\n- 이미 등록된 설정은 새로 만들지 말고, 새로 밝혀진 사실만 그 설정의 ID에 붙인다.`,
     schema: { name: "tidy", schema: obj({ summary: s("다음 회차를 쓸 때 필요한 사건과 변화를 담은 5~10문장"),
       entries: arr(obj({ kind: en("character", "place", "faction", "item", "term", "event"), name: s(), aliases: arr(s()), description: s(), quote })),

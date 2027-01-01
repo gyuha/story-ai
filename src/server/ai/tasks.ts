@@ -25,7 +25,7 @@ export const taskSchema = z.discriminatedUnion("task", [
   z.object({ task: z.literal("ideas"), episodeId: ep.optional(), kind: z.enum(["전개", "대사", "이름", "제목"]), instruction: ask, ...extra }),
   z.object({ task: z.literal("start"), instruction: z.string().trim().min(1, "아이디어를 한 문장이라도 적어 주세요.").max(4000).transform(nfc), ...extra }),
   z.object({ task: z.literal("chat"), chatId: z.string(), text: z.string().trim().min(1, "질문을 적어 주세요.").max(20_000).transform(nfc), episodeId: ep.optional(), selection: z.string().max(20_000).transform(nfc).optional(), ...extra }),
-  z.object({ task: z.enum(["summarize", "check", "review"]), episodeId: ep, ...extra }),
+  z.object({ task: z.enum(["synopsis", "summarize", "check", "review"]), episodeId: ep, ...extra }),
   z.object({ task: z.literal("style"), episodeIds: z.array(ep).max(20).default([]), sample: z.string().max(60_000).transform(nfc).default(""), ...extra }),
   z.object({ task: z.literal("research"), question: z.string().trim().min(1, "질문을 적어 주세요.").max(2000).transform(nfc), background: z.string().max(1000).transform(nfc).default(""), ...extra }),
   z.object({ task: z.literal("ask_notes"), noteIds: z.array(z.string()).min(1, "자료를 하나 이상 고르세요.").max(30), question: z.string().trim().min(1, "질문을 적어 주세요.").max(2000).transform(nfc), ...extra }),
@@ -33,6 +33,10 @@ export const taskSchema = z.discriminatedUnion("task", [
 export type TaskInput = z.output<typeof taskSchema>;
 export type Prepared = { task: TaskName; model: Model; input: RunInput; items: Item[]; reserve: number; episodeId: string | null };
 
+const readable = (body: string) => {
+  if (!body.trim()) throw bad("본문이 비어 있습니다.");
+  if (body.length > 100_000) throw bad("한 회차가 10만 자를 넘어 한 번에 볼 수 없습니다. 회차를 나누세요.");
+};
 const MODE = { fix: "문장을 다듬는다. 뜻과 분량은 유지한다.", expand: "감각, 행동, 심리를 더해 늘린다.", shrink: "꼭 필요한 내용만 남겨 줄인다.", tone: "어조를 바꾼다. 일어나는 일은 유지한다." };
 const T = (t: string, body: string, attr = "") => `<${t}${attr}>\n${body}\n</${t}>`;
 const CHAT_STEPS = 8;
@@ -67,9 +71,12 @@ export function prepare(work: Work, b: TaskInput): Prepared {
   } else if (b.task === "ideas") {
     ctx({ before: body.slice(-6000), look: b.instruction }, `${b.kind} 후보를 서로 다른 방향으로 5개 낸다.${b.instruction ? `\n${b.instruction}` : ""}`); meta.kind = b.kind;
   } else if (b.task === "start") { parts.push({ text: `${workInfo(work)}\n\n${T("요청", `이 아이디어로 시작할 작품을 구상한다.\n${b.instruction}`)}` }); items = [{ kind: "work", label: "작품 정보", included: true }]; }
-  else if (b.task === "summarize" || b.task === "check" || b.task === "review") {
-    if (!body.trim()) throw bad("본문이 비어 있습니다.");
-    if (body.length > 100_000) throw bad("한 회차가 10만 자를 넘어 한 번에 볼 수 없습니다. 회차를 나누세요.");
+  else if (b.task === "synopsis") {
+    // 줄거리는 이 회차만 읽으면 되므로 설정과 앞 회차를 보내지 않아 비용을 줄인다.
+    readable(body); parts.push({ text: `${T("요약할 회차", body, ` 제목="${name(place!)}"`)}\n\n${T("요청", "이 회차의 줄거리를 요약한다.")}` });
+    items = [{ kind: "episode", id: e!.id, label: `${name(place!)} 전체 원문`, included: true, version: e!.version }]; Object.assign(meta, { version: e!.version });
+  } else if (b.task === "summarize" || b.task === "check" || b.task === "review") {
+    readable(body);
     const c = build(work, { episodeId: e!.id, look: body }); items = c.items; if (c.stable) parts.push({ text: c.stable, cache: true });
     let more = "";
     if (b.task === "check") {
@@ -100,7 +107,7 @@ export function prepare(work: Work, b: TaskInput): Prepared {
     for (const n of rows) { const src = (db().prepare("SELECT title,cited_text FROM note_sources WHERE note_id=?").all(n.id) as { title: string; cited_text: string }[]).map((s) => s.cited_text).filter(Boolean).join("\n"), t = [n.body, src].filter(Boolean).join("\n"), ok = !!t.trim() && t.length <= left; if (ok) { left -= t.length; text += `${T("자료", t, ` id="${n.id}" 제목="${n.title}"`)}\n\n`; } items.push({ kind: "note", id: n.id, label: n.title, included: ok, ...(ok ? {} : { reason: t.trim() ? "분량 초과" : "읽을 글이 없음" }) }); }
     if (!text) throw bad("고른 자료에 읽을 수 있는 글이 없습니다."); parts.push({ text: `${text}${T("요청", b.question)}` }); meta.question = b.question;
   } else if (b.task === "chat") {
-    const c = db().prepare("SELECT id FROM chats WHERE id=? AND work_id=?").get(b.chatId, work.id); if (!c) throw notFound();
+    const c = db().prepare("SELECT id FROM chats WHERE id=? AND work_id=?").get(b.chatId, work.id); if (!c && b.chatId) throw notFound();
     if (db().prepare("SELECT 1 FROM ai_runs r JOIN chat_messages m ON m.run_id=r.id WHERE m.chat_id=? AND r.status IN ('queued','running')").get(b.chatId)) throw new HttpError(409, "busy", "앞 질문에 답하는 중입니다.");
     const last = db().prepare("SELECT m.segment, r.provider, r.model, r.prompt_version AS v FROM chat_messages m JOIN ai_runs r ON r.id=m.run_id WHERE m.chat_id=? AND m.provider_json IS NOT NULL ORDER BY m.id DESC LIMIT 1").get(b.chatId) as { segment: number; provider: string; model: string; v: string } | undefined;
     const keep = !!last && last.provider === model.provider && last.model === model.id && last.v === PROMPT_VERSION, segment = last ? last.segment + (keep ? 0 : 1) : 1;
@@ -146,6 +153,7 @@ export function finish(run: Run, input: RunInput, r: Reply, x: { refs: Item[]; d
   if (run.task === "research") return { segments: r.segments, question: meta.question, ...cut };
   if (run.task === "style") return { guide: strip(r.text), ...cut };
   const e = run.episode_id ? episode(work, run.episode_id, true) : undefined;
+  if (run.task === "synopsis") { const summary = nfc(r.text).trim(); if (summary) put({ kind: "summary", target: e!.id, base: meta.version, original: e!.summary, value: { summary } }); return cut; }
   if (run.task === "draft" || run.task === "continue") {
     // 원고는 만드는 동안 바뀌었을 수 있다. 제안에는 요청했을 때의 원고를 기준으로 적는다.
     const before = (input.meta as { before?: string }).before ?? "", at = meta.at as number; let text = strip(r.text);

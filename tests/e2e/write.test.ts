@@ -59,6 +59,27 @@ test("F-WORK-3 F-WORK-4 F-OUT-2 작품 설정을 저장하고, 파일에서 회�
   await p.getByRole("button", { name: /이 작품에 가져오기/ }).click(); await p.getByLabel(/TXT 또는 DOCX/).setInputFiles({ name: "원고.txt", mimeType: "text/plain", buffer: Buffer.from("1화 첫눈\n눈이 왔다.\n\n2화 발자국\n발자국이 있었다.\n") }); await p.getByRole("button", { name: "회차로 나눠 보기" }).click(); await p.getByRole("button", { name: "2개 회차 가져오기" }).click(); await p.getByText("회차를 가져왔습니다").waitFor(); assert.equal((await a.get(`/works/${w.id}`)).volumes.flatMap((v: { episodes: unknown[] }) => v.episodes).length, 3);
   await p.getByRole("button", { name: "권과 순서" }).click(); await p.getByRole("button", { name: /발자국 휴지통으로/ }).click(); await p.getByRole("button", { name: /발자국 휴지통으로/ }).waitFor({ state: "detached" }); await p.goto(`${L.ORIGIN}/trash`); await p.getByRole("button", { name: "되돌리기" }).click(); await p.getByText("되돌렸습니다").waitFor(); assert.equal((await a.get(`/works/${w.id}`)).volumes.flatMap((v: { episodes: unknown[] }) => v.episodes).length, 3);
 });
+/** 글이 화면 안에 보이는지 */
+const inView = (t: string) => p.waitForFunction((t) => { const e = [...document.querySelectorAll(".prose p")].find((x) => x.textContent!.includes(t)), b = document.querySelector(".keep .scroll")!.getBoundingClientRect(), r = e?.getBoundingClientRect(); return !!r?.height && r.top >= b.top - 40 && r.bottom <= b.bottom; }, t);
+const long = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}번째 문단이다. 린은 서고의 문을 밀었다.`);
+test("F-EDIT-1 다른 메뉴에 다녀오거나 새로고침해도 쓰던 자리와 되돌리기 기록이 남는다", async () => {
+  const w = await open("쓰던 자리", ...long(80)); await inView("80번째 문단"); await p.keyboard.type("끝."); await saved(); assert.match(L.bodyOf(w.episodeId), /밀었다\.끝\.$/);
+  await p.locator(".prose p").nth(39).click({ position: { x: 560, y: 12 } }); await p.keyboard.type(" 가운데."); await p.waitForTimeout(500);
+  await p.getByRole("link", { name: "설정집" }).click(); await p.locator(".prose").waitFor({ state: "hidden" }); await p.getByRole("link", { name: "원고" }).click(); await inView("40번째 문단"); await p.keyboard.type(" 다녀와서."); await saved(); assert.match(L.bodyOf(w.episodeId), /40번째.*밀었다\. 가운데\. 다녀와서\.\n41번째/);
+  await p.keyboard.press("ControlOrMeta+z"); await p.keyboard.press("ControlOrMeta+z"); await saved(); assert.match(L.bodyOf(w.episodeId), /40번째.*밀었다\.\n41번째/);
+  await p.waitForTimeout(500); await p.reload(); await p.locator(".prose").waitFor(); await inView("40번째 문단"); await p.keyboard.type(" 다시 열고."); await saved(); assert.match(L.bodyOf(w.episodeId), /40번째.*밀었다\. 다시 열고\.\n41번째/);
+  const two = await a.post(`/works/${w.id}/episodes`, { volumeId: w.volumeId, title: "둘째" }); await p.reload(); await p.getByRole("button", { name: /2화\s*둘째/ }).click(); await p.waitForURL(`**/${two.id}`); await p.locator(".prose").filter({ hasText: /^$/ }).waitFor(); await p.getByRole("button", { name: /^1화/ }).click(); await inView("40번째 문단");
+});
+test("F-EDIT-5 숨겨 둔 원고도 다른 화면에서 바꾼 글을 따라간다", async () => {
+  const w = await open("숨은 원고", "서고의 문이 열렸다."); await p.getByRole("button", { name: "검색", exact: true }).click(); await p.getByLabel("찾을 말").fill("서고"); await p.getByLabel("바꿀 말").fill("창고"); await p.getByRole("button", { name: "미리 보기" }).click(); await p.getByRole("button", { name: "1곳 바꾸기" }).click(); await p.getByText("1곳을 바꿨습니다").waitFor();
+  await p.getByRole("link", { name: "원고" }).click(); await p.locator(".prose").filter({ hasText: "창고의 문이" }).waitFor(); await end(); await p.keyboard.type(" 이어서."); await saved(); assert.equal(L.bodyOf(w.episodeId), "창고의 문이 열렸다. 이어서.");
+});
+test("F-AI-3 문장 도구는 맨 윗줄과 화면보다 긴 선택에서도 잘리지 않고, Esc로 닫는다", async () => {
+  await open("문장 도구", ...long(60)); const tool = p.getByRole("toolbar", { name: "고른 문장" }), fits = async (n: string) => { await tool.getByText(/최대 \$/).waitFor(); await L.until(async () => { const [t, b] = await Promise.all([tool.boundingBox(), p.locator(".keep .scroll").boundingBox()]); return !!t && !!b && t.x >= b.x && t.y >= b.y && t.x + t.width <= b.x + b.width && t.y + t.height <= b.y + b.height; }).catch(() => assert.fail(`${n}에서 잘림`)); };
+  await p.locator(".keep .scroll").evaluate((e) => { e.scrollTop = document.querySelectorAll<HTMLElement>(".prose p")[20].offsetTop + 70; }); const top = await p.evaluate(() => { const y = document.querySelector(".keep .scroll")!.getBoundingClientRect().top; return [...document.querySelectorAll(".prose p")].findIndex((e) => e.getBoundingClientRect().top >= y); });
+  await p.locator(".prose p").nth(top).click({ clickCount: 3 }); await fits("맨 윗줄"); await p.getByRole("button", { name: "AI 열기" }).click(); await fits("AI 창"); await p.getByRole("button", { name: "AI 닫기" }).click(); await p.locator(".prose p").nth(top).click(); await tool.waitFor({ state: "detached" });
+  await p.keyboard.press("ControlOrMeta+a"); await fits("전체 선택"); await p.keyboard.press("Escape"); await tool.waitFor({ state: "detached" }); assert.ok(await p.locator(".prose").evaluate((e) => e === document.activeElement));
+});
 
 const LS = [..."ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"], T = ["", ..."ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"];
 /** 두벌식 조합 과정을 흉내 낸다. 받침이 다음 글자로 넘어가는 순간을 포함한다. */
@@ -68,6 +89,16 @@ async function ime(c: CDPSession, text: string) {
     if (open) { const k = T.indexOf(LS[l]); if ((open.charCodeAt(0) - 0xac00) % 28 === 0 && k > 0) await comp(String.fromCharCode(open.charCodeAt(0) + k)); await commit(open); }
     await comp(LS[l]); await comp(String.fromCharCode(0xac00 + n - (n % 28))); if (n % 28) await comp(ch); open = ch; await p.waitForTimeout(20); } if (open) await commit(open);
 }
+test("F-EDIT-1 원고에서 오른쪽 버튼을 누르면 편집 메뉴가 나오고, 누른 자리에 붙여 넣는다", async () => {
+  const w = await open("편집 메뉴", "첫 줄이다.", "", "셋째 줄이다."), menu = p.getByRole("menu", { name: "원고 편집" }), item = (name: string) => menu.getByRole("menuitem", { name }), line = (i: number) => p.locator(".prose p").nth(i), body = (t: string) => L.until(() => L.bodyOf(w.episodeId) === t, 15_000, t);
+  await line(1).click({ button: "right" }); await menu.waitFor(); for (const n of ["잘라내기", "복사", "굵게", "메모 달기"]) assert.ok(await item(n).isDisabled(), n); await p.keyboard.press("Escape"); await menu.waitFor({ state: "detached" }); assert.ok(await p.locator(".prose").evaluate((e) => e === document.activeElement));
+  await line(0).click({ clickCount: 3 }); await p.getByRole("toolbar", { name: "고른 문장" }).waitFor(); await line(0).click({ button: "right", position: { x: 20, y: 12 } }); await menu.waitFor(); assert.equal(await p.locator(".tool").count(), 0, "메뉴가 열리면 문장 도구는 비킨다"); await item("복사").click();
+  await line(1).click({ button: "right" }); await item("붙여넣기").click(); await body("첫 줄이다.\n첫 줄이다.\n셋째 줄이다."); await p.locator(".prose").click({ button: "right", position: { x: 20, y: 12 } }); await item("실행 취소").click(); await body("첫 줄이다.\n\n셋째 줄이다.");
+  await line(1).click({ button: "right" }); await item("장면 나누기").click(); await L.until(() => L.bodyOf(w.episodeId).includes("***")); await p.locator(".scroll").click({ button: "right", position: { x: 6, y: 300 } }); await item("모두 선택").click(); await p.locator(".prose").click({ button: "right", position: { x: 20, y: 12 } }); await item("잘라내기").click(); await L.until(() => L.bodyOf(w.episodeId).trim() === "");
+  await p.locator(".prose").click({ button: "right", position: { x: 20, y: 12 } }); await item("붙여넣기").click(); await L.until(() => /^첫 줄이다\.\n[\s\S]*\*\*\*[\s\S]*\n셋째 줄이다\.$/.test(L.bodyOf(w.episodeId)), 15_000, "장면 나누기를 지킨 붙여넣기");
+  await p.evaluate(() => navigator.clipboard.writeText("밖에서 온 글")); await line(0).click({ button: "right", position: { x: 20, y: 12 } }); await p.keyboard.press("ArrowUp"); await p.keyboard.press("Escape"); await end(); await p.keyboard.press("Enter"); await p.locator(".prose p").last().click({ button: "right" }); await item("붙여넣기").click(); await L.until(() => L.bodyOf(w.episodeId).endsWith("\n밖에서 온 글"));
+  await p.getByLabel("회차 제목").click({ button: "right" }); assert.equal(await menu.count(), 0, "제목 칸은 브라우저 메뉴를 쓴다"); await p.keyboard.press("Escape");
+});
 test("F-EDIT-1 F-BIBLE-3 한글을 조합하는 동안 자동 저장과 이름 표시가 일어나도 글자가 깨지지 않는다", async () => {
   const w = await open("입력기"); await a.post(`/works/${w.id}/bible`, { kind: "character", name: "린" }); await a.post(`/works/${w.id}/bible`, { kind: "character", name: "칼리안" }); await p.reload(); await p.locator(".prose").click(); const c = await a.ctx.newCDPSession(p), t = "린은 칼리안이 준 펜을 들었다. 황제가 값을 물었고 린이 답했다. 어린 린의 눈이 값을 읽었다. ".repeat(2).trim();
   await ime(c, t); await saved(); assert.equal(L.bodyOf(w.episodeId), t); assert.equal(await p.locator(".prose").innerText(), t); assert.deepEqual([...new Set(await p.locator(".nm").allInnerTexts())].sort(), ["린", "칼리안"]);

@@ -2,16 +2,19 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { diffWordsWithSpace, diffLines } from "diff";
 import { ApiError, get } from "./api.ts";
+import { RefreshCwIcon, XIcon } from "lucide-react";
 
-let show: ((t: string) => void) | undefined;
-export const toast = (t: string) => show?.(t);
+type Undo = { label: string; run: () => void };
+let show: ((t: string, act?: Undo) => void) | undefined;
+export const toast = (t: string, act?: Undo) => show?.(t, act);
 export const oops = (e: unknown) => { if ((e as Error).name !== "AbortError") toast(e instanceof ApiError ? e.message : "처리하지 못했습니다. 다시 시도하세요."); };
 export function Toaster() {
-  const [t, set] = useState(""), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => { show = (x) => { set(x); clearTimeout(timer.current); timer.current = setTimeout(() => set(""), Math.max(3500, x.length * 90)); }; }, []);
-  return <div className={t ? "toast" : "sr"} role="status">{t}</div>;
+  const [{ t, act }, set] = useState<{ t: string; act?: Undo }>({ t: "" }), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { show = (t, act) => { set({ t, act }); clearTimeout(timer.current); timer.current = setTimeout(() => set({ t: "" }), act ? 10_000 : Math.max(3500, t.length * 90)); }; }, []);
+  return <div className={t ? "toast" : "sr"} role="status">{t}{act && <button className="btn" onClick={() => { set({ t: "" }); act.run(); }}>{act.label}</button>}</div>;
 }
 
+export const phone = () => matchMedia("(max-width:760px)").matches;
 /** 서버에서 읽는다. 다시 읽는 동안 앞의 내용을 그대로 보여 준다. */
 export function useGet<T = any>(path: string | null): { data?: T; error?: ApiError; load: () => Promise<void>; set: (d: T) => void } {
   const [s, set] = useState<{ path: string | null; data?: T; error?: ApiError }>({ path }), live = useRef(path); live.current = path;
@@ -20,7 +23,7 @@ export function useGet<T = any>(path: string | null): { data?: T; error?: ApiErr
   return { ...(s.path === path ? { data: s.data, error: s.error } : {}), load, set: useCallback((data: T) => set({ path: live.current, data }), []) };
 }
 export function Loading({ error, retry }: { error?: ApiError; retry?: () => void }) {
-  return error ? <div className="warn" role="alert"><p>{error.message}</p>{retry && <button className="btn" onClick={retry}>다시 시도</button>}</div> : <p className="muted" role="status">불러오는 중입니다.</p>;
+  return error ? <div className="warn" role="alert"><p>{error.message}</p>{retry && <button className="btn" onClick={retry}><RefreshCwIcon />다시 시도</button>}</div> : <p className="muted" role="status">불러오는 중입니다.</p>;
 }
 
 /** 누르는 동안 다시 눌리지 않고, 실패하면 이유를 알리는 버튼 */
@@ -34,7 +37,7 @@ export function Dialog({ title, close, children, wide }: { title: string; close:
     // 창을 열면 닫기 버튼이 아니라 첫 입력칸에서 시작한다.
     d.querySelector<HTMLElement>("input:not([type=checkbox],[type=radio]),textarea,select")?.focus(); return () => { d.close(); back?.isConnected && back.focus(); }; }, []);
   return <dialog ref={ref} className={wide ? "dlg wide" : "dlg"} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }}>
-    <div className="dhead"><h2 id={id}>{title}</h2><button type="button" className="btn" onClick={close}>닫기</button></div>{children}</dialog>;
+    <div className="dhead"><h2 id={id}>{title}</h2><button type="button" className="btn" onClick={close}><XIcon />닫기</button></div>{children}</dialog>;
 }
 export function Field({ label, children, full, hint }: { label: string; children: ReactNode; full?: boolean; hint?: string }) { return <label className={full ? "field full" : "field"}><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>; }
 export const formData = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };

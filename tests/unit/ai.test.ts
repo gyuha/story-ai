@@ -54,6 +54,11 @@ test("F-AI-6 F-BIBLE-4 회차 정리는 근거가 있는 후보만 내고 승인
   await a.post(`${W}/proposals/${by("summary", true).id}`, { accept: true }); assert.match((await ep()).summary, /오른손/); await a.post(`${W}/proposals/${by("bible").id}`, { accept: true }); await a.post(`${W}/proposals/${by("bible", true).id}`, { accept: true }); await a.post(`${W}/proposals/${by("foreshadow").id}`, { accept: false }); const all = (await a.get(`${W}/bible`)).entries; assert.equal(all.length, before + 1); assert.equal(all.find((e: any) => e.name === "린").facts.at(-1).from, w.episodeId); assert.equal((await a.get(`${W}/foreshadows`)).length, 0);
   assert.equal((await ep()).stale, false); await put(L1); assert.equal((await ep()).stale, true, "고치면 정리 결과가 낡았다고 표시한다");
 });
+test("F-AI-6 줄거리만 요약하면 이 회차만 보내고, 수락해야 저장된다", async () => {
+  await a.patch(E, { summary: "" }); await put(L1, L2); fakeScript.calls.length = 0; const r = await run({ task: "synopsis", episodeId: w.episodeId }); assert.deepEqual(r.proposals.map((p: any) => p.kind), ["summary"]); assert.equal((await ep()).summary, "");
+  const sent = JSON.stringify(fakeScript.calls[0].parts); assert.match(sent, /요약할 회차/); assert.doesNotMatch(sent, /왼손잡이/); await a.post(`${W}/proposals/${r.proposals[0].id}`, { accept: true }); const e = await ep(); assert.match(e.summary, /^요약하면 /); assert.equal(e.stale, false);
+  await put(""); await a.post(`${W}/ai`, { task: "synopsis", episodeId: w.episodeId }, 400);
+});
 test("F-AI-7 점검은 양쪽 근거를 대고, 의도한 충돌은 설정이 바뀔 때까지 다시 알리지 않는다", async () => {
   await put(L1, L2); const lin = (await a.get(`${W}/bible`)).entries.find((e: any) => e.name === "린"), go = async () => ({ r: await run({ task: "check", episodeId: w.episodeId }), f: await a.get(`${E}/findings`) });
   const x = await go(); assert.equal(x.r.result.found, 1); assert.equal(x.r.result.dropped, 1); assert.ok(x.r.result.scope.length); const f = x.f[0]; assert.deepEqual([f.quote, f.entryName, f.status, f.at], [L1, "린", "open", 0]);

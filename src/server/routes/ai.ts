@@ -31,7 +31,8 @@ route("PUT", "/admin/models", { access: "owner", body: z.object({ defaults: z.re
 });
 
 route("POST", "/works/:work/ai/estimate", { body: taskSchema }, ({ work, body }) => { const p = prepare(work, body); return { model: p.model.id, modelName: p.model.name, provider: p.model.provider, reserve: p.reserve, items: p.items }; });
-route("POST", "/works/:work/ai", { body: taskSchema }, ({ user, work, body }) => ({ runId: start(user, work, prepare(work, body)) }));
+// 비용은 대화를 만들기 전에도 묻지만(chatId가 빔), 보낼 때는 대화가 있어야 한다.
+route("POST", "/works/:work/ai", { body: taskSchema.refine((b) => b.task !== "chat" || b.chatId, "대화를 먼저 만드세요.") }, ({ user, work, body }) => ({ runId: start(user, work, prepare(work, body)) }));
 
 const find = (c: Pick<Ctx, "work" | "p">) => { const r = db().prepare("SELECT * FROM ai_runs WHERE id=? AND work_id=?").get(c.p.run, c.work.id) as Run | undefined; if (!r) throw notFound(); return r; };
 const failure: Record<string, string> = {

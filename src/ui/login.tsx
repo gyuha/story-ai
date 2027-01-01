@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { api, ApiError, get, post } from "./api.ts";
 import { Act, Field, Form, Loading } from "./parts.tsx";
+import { FingerprintIcon } from "lucide-react";
 
 const cancelled = (e: unknown) => (e instanceof ApiError ? e : new ApiError(0, "passkey", "패스키 확인이 취소됐거나 이 기기에서 쓸 수 없습니다. 다시 시도하세요."));
 export async function passkeyLogin() {
@@ -23,7 +24,7 @@ export function Login() {
   const [err, set] = useState("");
   const pass = async () => { set(""); try { await passkeyLogin(); location.assign(next()); } catch (e) { set((e as Error).message); } };
   return <Gate title="웹소설 작업실">
-    <Act className="btn main" run={pass}>패스키로 로그인</Act>{err && <p className="err" role="alert">{err}</p>}
+    <Act className="btn main" run={pass}><FingerprintIcon />패스키로 로그인</Act>{err && <p className="err" role="alert">{err}</p>}
     <Form className="stack" run={async (d) => { await post("/auth/sign-in/email", { email: d.email, password: d.password }, { stay: true }); location.assign(next()); }}>
       <Field label="이메일"><input name="email" type="email" autoComplete="username" required /></Field>
       <Field label="비밀번호"><input name="password" type="password" autoComplete="current-password" required /></Field>
@@ -55,7 +56,7 @@ export function Join() {
         <li>이름에 OpenRouter가 붙은 모델을 고르면 중계 회사인 OpenRouter를 거쳐, 그 모델을 돌리는 다른 회사의 서버로 전송됩니다.</li>
         <li>요청 내용은 이 서버에 90일 동안 보관한 뒤 지웁니다. 비용과 참고 목록은 남습니다.</li></ul>
       <label className="check"><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /><span>읽었습니다</span></label></section>}
-    <Act className="btn main" disabled={!ok} run={pass}>패스키 등록</Act>{err && <p className="err" role="alert">{err}</p>}
+    <Act className="btn main" disabled={!ok} run={pass}><FingerprintIcon />패스키 등록</Act>{err && <p className="err" role="alert">{err}</p>}
     {!a.passkeyOnly && <details><summary>패스키 대신 비밀번호 쓰기</summary>
       <Form className="stack" run={async (d) => { if (d.password !== d.again) throw new Error("비밀번호가 서로 다릅니다."); if (!ok) throw new Error("이름과 이메일을 입력하고 안내를 확인하세요."); await post("/join", { token, ...who, password: d.password }, { stay: true }); location.assign("/"); }}>
         <Field label="비밀번호" hint="12자 이상"><input name="password" type="password" minLength={12} autoComplete="new-password" required /></Field>

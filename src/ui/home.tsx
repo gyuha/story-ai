@@ -4,6 +4,7 @@ import { ago, api, del, num, patch, pic, post, usd, when } from "./api.ts";
 import { Act, Dialog, Field, Form, Loading, toast, useGet } from "./parts.tsx";
 import { drafts } from "./saver.ts";
 import { RunLive } from "./run.tsx";
+import { ArchiveIcon, ArchiveRestoreIcon, BookOpenIcon, ChevronLeftIcon, FileUpIcon, GaugeIcon, LightbulbIcon, LogOutIcon, PenLineIcon, SparklesIcon, Trash2Icon, Undo2Icon, UserRoundIcon } from "lucide-react";
 
 type Row = { id: string; title: string; archived: boolean; updatedAt: number; cover: string | null; episodes: number; last: { id: string; no: number; title: string; line: string; updatedAt: number } | null };
 export async function logout() {
@@ -15,17 +16,17 @@ export function Top({ title, children }: { title: string; children?: React.React
 export function Home() {
   const { data, error, load } = useGet<Row[]>("/works"), me = useGet("/me").data, [open, setOpen] = useState<"" | "blank" | "idea" | "import">("");
   const live = data?.filter((w) => !w.archived) ?? [], [top, ...rest] = live, old = data?.filter((w) => w.archived) ?? [];
-  const line = (w: Row) => <li className="w" key={w.id}><a href={`/w/${w.id}`}><b>{w.title}</b></a><span>{w.episodes ? `${num(w.episodes)}화까지 씀` : "기획 중"}</span><span>{ago(w.updatedAt)}</span>
-    {w.archived ? <Act run={async () => { await patch(`/works/${w.id}`, { archived: false }); await load(); }}>다시 꺼내기</Act> : <Act run={async () => { await patch(`/works/${w.id}`, { archived: true }); await load(); toast(`‘${w.title}’을 보관했습니다.`); }}>보관</Act>}</li>;
-  return <main className="home"><Top title="내 작품"><a className="btn" href="/trash">휴지통</a><a className="btn" href="/account">내 계정</a>{me?.role === "owner" && <a className="btn" href="/admin">사용량과 초대</a>}<Act run={logout}>로그아웃</Act></Top>
+  const line = (w: Row) => <li className="w" key={w.id}><a href={`/w/${w.id}`}><span className="mini" aria-hidden>{w.cover ? <img src={pic(w.id, w.cover, 160)} alt="" /> : <BookOpenIcon />}</span><b>{w.title}</b></a><span>{w.episodes ? `${num(w.episodes)}화까지 씀` : "기획 중"}</span><span>{ago(w.updatedAt)}</span>
+    {w.archived ? <Act run={async () => { await patch(`/works/${w.id}`, { archived: false }); await load(); }}><ArchiveRestoreIcon />다시 꺼내기</Act> : <Act run={async () => { await patch(`/works/${w.id}`, { archived: true }); await load(); toast(`‘${w.title}’을 보관했습니다.`); }}><ArchiveIcon />보관</Act>}</li>;
+  return <main className="home"><Top title="내 작품"><a className="btn" href="/trash"><Trash2Icon />휴지통</a><a className="btn" href="/account"><UserRoundIcon />내 계정</a>{me?.role === "owner" && <a className="btn" href="/admin"><GaugeIcon />사용량과 초대</a>}<Act run={logout}><LogOutIcon />로그아웃</Act></Top>
     <div className="wrap">{!data ? <Loading error={error} retry={load} /> : <>
       {top ? <section className="resume" aria-label="최근 작품"><Stars /><span className="cover">{top.cover ? <img src={pic(top.id, top.cover, 400)} alt={`${top.title} 표지`} /> : <span className="nocover" aria-hidden>{top.title}</span>}</span>
         <div className="txt"><h2>{top.title}</h2>{top.last && <p className="muted">{top.last.no}화 {top.last.title === `${top.last.no}화` ? "" : `${top.last.title}, `}{ago(top.last.updatedAt)}까지 씀</p>}{top.last?.line && <blockquote>{top.last.line}</blockquote>}
-          <div className="row"><a className="btn main" href={top.last ? `/w/${top.id}/write/${top.last.id}` : `/w/${top.id}`}>이어서 쓰기</a><Act run={async () => { await patch(`/works/${top.id}`, { archived: true }); await load(); toast(`‘${top.title}’을 보관했습니다.`); }}>보관</Act></div></div></section>
+          <div className="row"><a className="btn main" href={top.last ? `/w/${top.id}/write/${top.last.id}` : `/w/${top.id}`}><PenLineIcon />이어서 쓰기</a><Act run={async () => { await patch(`/works/${top.id}`, { archived: true }); await load(); toast(`‘${top.title}’을 보관했습니다.`); }}><ArchiveIcon />보관</Act></div></div></section>
         : <p>아직 작품이 없습니다. 아래에서 첫 작품을 시작하세요.</p>}
       {!!rest.length && <section className="works"><h2>다른 작품</h2><ul>{rest.map(line)}</ul></section>}
       {!!old.length && <details className="works"><summary>보관한 작품 {old.length}개</summary><ul>{old.map(line)}</ul></details>}
-      <section className="start"><h2>새 작품</h2><div className="row"><button className="btn" onClick={() => setOpen("blank")}>빈 원고로 시작</button><button className="btn" onClick={() => setOpen("idea")}>아이디어로 시작</button><button className="btn" onClick={() => setOpen("import")}>기존 원고 가져오기</button></div></section>
+      <section className="start"><h2>새 작품</h2><div className="row starts"><button className="btn" onClick={() => setOpen("blank")}><span className="tile" data-sec="write" aria-hidden><PenLineIcon /></span>빈 원고로 시작</button><button className="btn" onClick={() => setOpen("idea")}><span className="tile" data-sec="plot" aria-hidden><LightbulbIcon /></span>아이디어로 시작</button><button className="btn" onClick={() => setOpen("import")}><span className="tile" data-sec="bible" aria-hidden><FileUpIcon /></span>기존 원고 가져오기</button></div></section>
       {me && <p className="muted" style={{ marginTop: 34 }}>이번 달 AI 비용 {usd(me.spent)} / 한도 {usd(me.limit)}</p>}</>}
     </div>
     {open === "blank" && <Dialog title="빈 원고로 시작" close={() => setOpen("")}><Form className="stack" run={async (d) => { const r = await post("/works", { title: d.title }); location.assign(`/w/${r.id}/write/${r.episodeId}`); }}><Field label="작품 제목" hint="나중에 바꿀 수 있습니다."><input name="title" required maxLength={200} autoFocus /></Field><button className="btn main">시작</button></Form></Dialog>}
@@ -49,7 +50,7 @@ function Idea({ close }: { close: () => void }) {
     {!w && <Form className="stack" run={async (d) => {
       const n = await post("/works", { title: "새 작품" });
       try { const { runId } = await post(`/works/${n.id}/ai`, { task: "start", instruction: d.idea }); setW({ ...n, run: runId }); } catch (e) { await del(`/works/${n.id}`); throw e; }
-    }}><Field label="아이디어" hint="한두 문장이면 됩니다. AI가 줄거리, 인물, 갈등 후보를 냅니다. AI 비용이 듭니다."><textarea name="idea" rows={4} required maxLength={4000} autoFocus /></Field><button className="btn main">후보 받기</button></Form>}
+    }}><Field label="아이디어" hint="한두 문장이면 됩니다. AI가 줄거리, 인물, 갈등 후보를 냅니다. AI 비용이 듭니다."><textarea name="idea" rows={4} required maxLength={4000} autoFocus /></Field><button className="btn main"><SparklesIcon />후보 받기</button></Form>}
     {w && !r && <RunLive work={w.id} id={w.run} quiet done={(x) => { if (x.status === "succeeded") { set(x.result); choose(x.result, 0); } }} />}
     {w && r && <Form className="stack" run={async () => {
       await patch(`/works/${w.id}`, { title: title.trim() || "새 작품", synopsis: syn });
@@ -83,8 +84,8 @@ export function Import({ close, done, workId }: { close: () => void; done: (id: 
 export function Trash() {
   const { data, error, load } = useGet<{ works: { id: string; title: string; deletedAt: number }[]; episodes: { id: string; title: string; workId: string; work: string; deletedAt: number }[] }>("/trash");
   const left = (t: number) => `${Math.max(0, 30 - Math.floor((Date.now() - t) / 864e5))}일 뒤 영구 삭제`;
-  const row = (key: string, name: string, at: number, url: string) => <li className="w" key={key}><b>{name}</b><span>{when(at)}</span><span>{left(at)}</span><span className="row"><Act run={async () => { await post(`${url}/restore`); await load(); toast("되돌렸습니다."); }}>되돌리기</Act><Act className="btn bad" run={async () => { if (!confirm(`‘${name}’을 영구 삭제할까요? 수정 이력까지 지워지며 되돌릴 수 없습니다.`)) return; await del(`${url}/forever`); await load(); }}>영구 삭제</Act></span></li>;
-  return <main className="home"><Top title="휴지통"><a className="btn" href="/">내 작품으로</a></Top><div className="wrap">{!data ? <Loading error={error} retry={load} /> : <>
-    <section className="works"><h2>작품</h2>{data.works.length ? <ul>{data.works.map((w) => row(w.id, w.title, w.deletedAt, `/works/${w.id}`))}</ul> : <p className="muted">비어 있습니다.</p>}</section>
+  const row = (key: string, name: string, at: number, url: string) => <li className="w" key={key}><b>{name}</b><span>{when(at)}</span><span>{left(at)}</span><span className="row"><Act run={async () => { await post(`${url}/restore`); await load(); toast("되돌렸습니다."); }}><Undo2Icon />되돌리기</Act><Act className="btn bad" run={async () => { if (!confirm(`‘${name}’을 영구 삭제할까요? 수정 이력까지 지워지며 되돌릴 수 없습니다.`)) return; await del(`${url}/forever`); await load(); }}><Trash2Icon />영구 삭제</Act></span></li>;
+  return <main className="home"><Top title="휴지통"><a className="btn" href="/"><ChevronLeftIcon />내 작품으로</a></Top><div className="wrap">{!data ? <Loading error={error} retry={load} /> : <>
+    <section className="works"><h2><BookOpenIcon />작품</h2>{data.works.length ? <ul>{data.works.map((w) => row(w.id, w.title, w.deletedAt, `/works/${w.id}`))}</ul> : <p className="muted">비어 있습니다.</p>}</section>
     <section className="works"><h2>회차</h2>{data.episodes.length ? <ul>{data.episodes.map((e) => row(e.id, `${e.work} / ${e.title}`, e.deletedAt, `/works/${e.workId}/episodes/${e.id}`))}</ul> : <p className="muted">비어 있습니다.</p>}</section></>}</div></main>;
 }
