@@ -51,7 +51,8 @@ export function Join() {
     {a.purpose === "invite" && <section className="panelbox"><h2>가입하기 전에</h2>
       <ul className="plain"><li>서버를 관리하는 소유자는 서버 파일을 직접 열어 원고를 볼 수 있습니다. 화면에는 다른 사람의 원고를 여는 기능이 없습니다.</li>
         <li>AI 기능을 쓰면 요청에 필요한 원고 일부와 설정이 고른 제공사로 전송됩니다. 쓰지 않으면 보내지 않습니다.</li>
-        <li>보존 방침: <a className="link" href="https://privacy.claude.com/en/collections/10663361-commercial-customers" rel="noreferrer" target="_blank">Anthropic</a>, <a className="link" href="https://developers.openai.com/api/docs/guides/your-data" rel="noreferrer" target="_blank">OpenAI</a>, <a className="link" href="https://aistudio.google.com/docs/terms" rel="noreferrer" target="_blank">Google</a></li>
+        <li>보존 방침: <a className="link" href="https://privacy.claude.com/en/collections/10663361-commercial-customers" rel="noreferrer" target="_blank">Anthropic</a>, <a className="link" href="https://developers.openai.com/api/docs/guides/your-data" rel="noreferrer" target="_blank">OpenAI</a>, <a className="link" href="https://aistudio.google.com/docs/terms" rel="noreferrer" target="_blank">Google</a>, <a className="link" href="https://openrouter.ai/docs/features/privacy-and-logging" rel="noreferrer" target="_blank">OpenRouter</a></li>
+        <li>이름에 OpenRouter가 붙은 모델을 고르면 중계 회사인 OpenRouter를 거쳐, 그 모델을 돌리는 다른 회사의 서버로 전송됩니다.</li>
         <li>요청 내용은 이 서버에 90일 동안 보관한 뒤 지웁니다. 비용과 참고 목록은 남습니다.</li></ul>
       <label className="check"><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /><span>읽었습니다</span></label></section>}
     <Act className="btn main" disabled={!ok} run={pass}>패스키 등록</Act>{err && <p className="err" role="alert">{err}</p>}

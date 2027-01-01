@@ -23,7 +23,7 @@ route("GET", "/works/:work/ai/options", {}, ({ work, user }) => {
 });
 route("GET", "/admin/models", { access: "owner" }, () => ({ models: models(), defaults: Object.fromEntries(groups.map((g) => [g, pick(g, {}).id])), groups: groups.map((g) => ({ id: g, name: GROUPS[g].name, kind: kindOf(g) })), ready: ready(), extra: modelSettings().extra.map((m) => m.id), fake: FAKE }));
 const price = z.number().min(0).max(1000);
-const modelSchema = z.object({ id: z.string().trim().min(1).max(100), provider: z.enum(["anthropic", "openai", "google"]), name: z.string().trim().min(1).max(100), kind: z.enum(["text", "image"]), in: price, cacheRead: price, cacheWrite: price, out: price, imageOut: price.optional(), search: z.number().min(0).max(1_000_000).default(14_000), long: z.object({ over: z.number().int(), in: price, cacheRead: price, out: price }).optional() });
+const modelSchema = z.object({ id: z.string().trim().min(1).max(100), provider: z.enum(["anthropic", "openai", "google", "openrouter"]), name: z.string().trim().min(1).max(100), kind: z.enum(["text", "image"]), in: price, cacheRead: price, cacheWrite: price, out: price, imageOut: price.optional(), search: z.number().min(0).max(1_000_000).default(14_000), long: z.object({ over: z.number().int(), in: price, cacheRead: price, out: price }).optional() });
 route("PUT", "/admin/models", { access: "owner", body: z.object({ defaults: z.record(z.string(), z.string()), extra: z.array(modelSchema).max(50).optional() }) }, ({ body }) => {
   const extra = body.extra ?? modelSettings().extra, all = [...models().filter((m) => !modelSettings().extra.some((x) => x.id === m.id)), ...extra];
   for (const [g, id] of Object.entries(body.defaults)) { const m = all.find((x) => x.id === id); if (!groups.includes(g as Group) || m?.kind !== kindOf(g as Group)) throw new HttpError(400, "invalid", "그 작업에 쓸 수 없는 모델입니다."); }
@@ -37,7 +37,7 @@ const find = (c: Pick<Ctx, "work" | "p">) => { const r = db().prepare("SELECT * 
 const failure: Record<string, string> = {
   refusal: "모델이 안전 기준을 이유로 답을 거절했습니다. 요청을 바꾸거나 다른 모델을 골라 보세요.", provider_auth: "제공사 키가 거부됐습니다. 소유자에게 알려 주세요.", rate_limited: "제공사의 요청 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요.",
   overloaded: "제공사 서버가 바쁘거나 멈췄습니다. 잠시 뒤 다시 시도하거나 다른 모델을 고르세요.", provider_rejected: "제공사가 요청을 받지 않았습니다. 모델 이름과 분량을 확인하세요.", network: "제공사와 연결이 끊겼습니다. 받은 글은 보관했습니다.", budget: "예약한 비용을 다 써서 멈췄습니다. 받은 글은 보관했습니다.",
-  schema: "모델이 약속한 형식으로 답하지 않았습니다. 다시 시도하세요.", length: "답이 너무 길어 중간에 잘렸습니다.", interrupted: "서버가 멈춰 작업이 끊겼습니다. 받은 글은 보관했습니다. 필요하면 다시 요청하세요.", timeout: "20분이 지나 멈췄습니다. 받은 글은 보관했습니다.", no_key: "서버에 제공사 키가 없습니다.", bad_image: "받은 그림 파일을 읽을 수 없습니다.",
+  schema: "모델이 약속한 형식으로 답하지 않았습니다. 다시 시도하세요.", length: "답이 너무 길어 중간에 잘렸습니다.", interrupted: "서버가 멈춰 작업이 끊겼습니다. 받은 글은 보관했습니다. 필요하면 다시 요청하세요.", timeout: "20분이 지나 멈췄습니다. 받은 글은 보관했습니다.", no_credit: "제공사 계정의 잔액이나 지출 한도가 모자랍니다. 소유자에게 알려 주세요.", no_route: "조건에 맞는 서버를 찾지 못했습니다. 모델 ID와 등록한 가격을 확인하거나, 잠시 뒤 다시 시도하세요.", no_key: "서버에 제공사 키가 없습니다.", bad_image: "받은 그림 파일을 읽을 수 없습니다.",
 };
 export const why = (code: string | null) => (code ? failure[code] ?? "작업을 끝내지 못했습니다. 다시 시도하세요." : null);
 export const viewRun = (r: Run) => ({ id: r.id, task: r.task, taskName: taskName(r.task), status: r.status, model: r.model, modelName: model(r.model)?.name ?? r.model, provider: r.provider, episodeId: r.episode_id, text: r.output_text, result: r.result_json ? JSON.parse(r.result_json) : null, items: JSON.parse(r.context_json) as Item[],

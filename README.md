@@ -28,8 +28,11 @@ npm run worker                      # 다른 터미널에서. AI 작업과 백�
 | `ANTHROPIC_API_KEY` | Claude. 기본 모델이 여기에 있다 |
 | `OPENAI_API_KEY` | OpenAI |
 | `GEMINI_API_KEY` | Gemini. 이미지 기본 모델이 여기에 있다 |
+| `OPENROUTER_API_KEY` | OpenRouter. 키 하나로 여러 회사의 모델을 쓰는 중계 서비스 |
 
 - **Gemini는 결제를 연결한 프로젝트의 키만 쓴다.** 무료 사용분으로 보낸 글은 Google이 제품 개선에 쓰고 사람이 볼 수 있다([약관](https://aistudio.google.com/docs/terms), 2027-01-01 확인).
+- **OpenRouter만 쓴다면 기본 모델부터 바꾼다.** 처음 기본값은 Claude와 Gemini에 직접 연결하는 모델이다. "사용량과 초대" 화면의 AI 모델에서 이름에 (OpenRouter)가 붙은 것으로 고른다. 목록에 없는 모델은 [openrouter.ai/models](https://openrouter.ai/models)의 ID로 추가한다.
+- OpenRouter로 보낸 글은 OpenRouter와 모델을 돌리는 회사, 두 곳을 거친다. 앱은 글을 학습에 쓰는 서버를 제외하도록 요청하지만, 잠시 보관하는 서버까지 막지는 않는다.
 - 각 제공사 콘솔에도 월 지출 한도를 건다. 앱의 한도 계산이 틀려도 막아 주는 마지막 장치다.
 
 ## 집 서버에 올리기

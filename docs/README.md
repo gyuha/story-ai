@@ -13,13 +13,14 @@
 | [05. 구조, 보안, 운영](05-architecture-security.md) | 집 서버에서 어떻게 안전하게 운영하는가 |
 | [06. 로드맵](06-roadmap.md) | 어떤 순서로 만드는가 |
 | [07. 화면 설계](07-screens.md) | 화면을 어떻게 나누고 오가는가. [시안](screens.html) |
+| [DESIGN.md](../DESIGN.md) | 색, 글꼴, 간격, 부품의 모양 |
 
 ## 확정한 결정
 
 | 결정 | 내용 |
 |---|---|
 | 사용자 | 소유자와 초대한 지인. 공개 가입 없음 |
-| 텍스트 AI | Claude, OpenAI, Gemini 직접 연결 |
+| 텍스트 AI | Claude, OpenAI, Gemini 직접 연결. OpenRouter 중계도 선택 가능 |
 | 배포 | 집 서버 또는 Mac과 터널 |
 | DB | SQLite |
 | 화면 구조 | 왼쪽 목록, 가운데 원고, 오른쪽 AI와 참고. 목록은 전체와 권별로 접힘 |

@@ -6,6 +6,7 @@ import "../helpers.ts";
 import { anthropic } from "../../src/server/ai/providers/anthropic.ts";
 import { openai } from "../../src/server/ai/providers/openai.ts";
 import { google } from "../../src/server/ai/providers/google.ts";
+import { openrouter } from "../../src/server/ai/providers/openrouter.ts";
 import { CHAT_TOOLS, TASKS } from "../../src/server/ai/prompts.ts";
 import type { Call, Hooks, Usage } from "../../src/server/ai/types.ts";
 import { cost, model } from "../../src/server/ai/catalog.ts";
@@ -64,6 +65,28 @@ test("OpenAI: 저장하지 않는 요청, 사용량, 도구, 출처, 거절", as
   start(oa([{ type: "web_search_call", id: "w", status: "completed", action: { type: "search", query: "q" } }, msg("가나다 라마", [{ type: "url_citation", start_index: 0, end_index: 3, url: "https://e.org", title: "T" }])])); const y = hooks(), s = await P.run(base({ web: 5 }), y.h); assert.deepEqual(s.segments, [{ text: "가나다", sources: [{ url: "https://e.org", title: "T", cited: "가나다" }] }, { text: " 라마", sources: [] }]); assert.equal(y.u[0].searches, 1); assert.equal(got[0].body.max_tool_calls, 5);
   start(oa([{ type: "message", id: "m", role: "assistant", status: "completed", content: [{ type: "refusal", refusal: "no" }] }])); assert.equal((await P.run(base({}), hooks().h)).stop, "refusal"); start(oa([msg("잘")], { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } })); assert.equal((await P.run(base({}), hooks().h)).stop, "length"); start(oa([msg("{\"ideas\":[]}")])); assert.deepEqual((await P.run(base({ schema: TASKS.ideas.schema }), hooks().h)).json, { ideas: [] }); assert.equal(got[0].body.text.format.strict, true);
 });
+// ── OpenRouter ──
+test("OpenRouter: 학습에 쓰는 서버와 비싼 서버를 막고, 알려 준 청구액으로 센다", async () => {
+  const P = openrouter(opt), id = "moonshotai/kimi-k3.1-pro", m = model(id)!, fc = { type: "function_call", id: "fc_1", call_id: "c1", name: "search_work", arguments: "{\"query\":\"린\"}", status: "completed" }, bill = { input_tokens: 200, input_tokens_details: { cached_tokens: 80 }, output_tokens: 30, total_tokens: 230, cost: 0.0123 };
+  start(oa([fc], { usage: bill }), oa([msg("찾음")], { usage: bill })); const x = hooks(), r = await P.run(base({ model: id, tools: CHAT_TOOLS, maxSteps: 4, exec: () => "결과" }), x.h), b = got[0].body;
+  assert.deepEqual([got[0].url, b.model, b.store, b.provider], ["/responses", id, false, { data_collection: "deny", max_price: { prompt: 2, completion: 10 } }]); assert.equal(r.text, "찾음"); assert.equal(got[1].body.input.at(-1).output, "결과"); assert.deepEqual(got[1].body.provider, b.provider); assert.equal(x.u.length, 2); assert.equal(cost(m, x.u[0]), 12300);
+  for (const h of ["http-referer", "x-title", "x-openrouter-title", "openai-organization", "openai-project"]) assert.equal(got[0].headers[h], undefined, h);
+  start(oa([msg("가")])); const n = hooks(); await P.run(base({ model: id }), n.h); assert.equal(cost(m, n.u[0]), 120 * 2 + 80 * 0.2 + 30 * 10, "청구액이 없으면 가격표로 센다");
+  start(oa([msg("가")], { usage: { ...bill, cost: 0.001, is_byok: true, cost_details: { upstream_inference_cost: 0.02 } } })); const k = hooks(); await P.run(base({ model: id }), k.h); assert.equal(cost(m, k.u[0]), 21000);
+  start(oa([msg("{\"ideas\":[]}")])); assert.deepEqual((await P.run(base({ model: id, schema: TASKS.ideas.schema }), hooks().h)).json, { ideas: [] }); assert.equal(got[0].body.provider.require_parameters, true); assert.equal(got[0].body.text.format.strict, true);
+});
+test("OpenRouter: 검색 횟수를 제한하고, 인용하지 않은 출처는 붙이지 않는다", async () => {
+  const c = { type: "url_citation", url: "https://e.org", title: "T" }; start(oa([{ type: "openrouter:web_search", id: "w", status: "completed" }, msg("가나다 라마", [{ ...c, start_index: 0, end_index: 3 }, { ...c, url: "https://e.org/2", start_index: 4, end_index: 6, uncited: true }])], { usage: { input_tokens: 9, output_tokens: 9, cost: 0.02, server_tool_use_details: { web_search_requests: 2 } } }));
+  const x = hooks(), r = await openrouter(opt).run(base({ web: 5 }), x.h); assert.deepEqual(got[0].body.tools, [{ type: "openrouter:web_search", parameters: { engine: "exa", max_results: 5, max_uses: 5 } }]); assert.equal(got[0].body.max_tool_calls, undefined); assert.equal(x.u[0].searches, 2);
+  assert.deepEqual(r.segments, [{ text: "가나다", sources: [{ url: "https://e.org", title: "T", cited: "가나다" }] }, { text: " 라마", sources: [] }]);
+});
+test("OpenRouter: 이미지와 오류 구분", async () => {
+  const P = openrouter(opt), c = { model: "google/gemini-nano-banana-3", prompt: "린의 초상", refs: [{ data: "QUJD", mime: "image/png" }], ratio: "2:3", large: true }; start({ json: { created: 1, data: [{ b64_json: "SU1H", media_type: "image/png" }], usage: { prompt_tokens: 10, completion_tokens: 1680, total_tokens: 1690, cost: 0.05 } } }); const x = hooks();
+  assert.equal((await P.image!(c, x.h)).data!.toString(), "IMG"); const b = got[0].body; assert.equal(got[0].url, "/images"); assert.deepEqual([b.aspect_ratio, b.resolution, b.response_format, b.provider.data_collection, b.input_references[0].image_url.url], ["2:3", "2K", "b64_json", "deny", "data:image/png;base64,QUJD"]); assert.equal(cost(model(c.model)!, x.u[0]), 50000);
+  for (const [status, metadata, code] of [[402, {}, "no_credit"], [403, { limit_source: "openrouter_key_limit" }, "no_credit"], [403, { reasons: ["violence"] }, "refusal"], [404, {}, "no_route"], [503, {}, "no_route"]] as const) { const a = { status, json: { error: { code: status, message: "x", metadata } } }; start(a, a); await assert.rejects(P.run(base({}), hooks().h), (e: any) => e.code === code && e.status === status, code); }
+  start(oa([], { status: "failed", error: { code: "server_error", message: "x" }, error_type: "content_policy_violation" })); assert.equal((await P.run(base({}), hooks().h)).stop, "refusal"); start(oa([], { status: "failed", error: { code: "server_error", message: "x" } })); await assert.rejects(P.run(base({}), hooks().h), (e: any) => e.code === "provider");
+  start({ sse: [[null, { error: { code: 502, message: "x" } }]] }); await assert.rejects(P.run(base({}), hooks().h), (e: any) => e.code === "provider" && e.status === undefined);
+});
 // ── Gemini ──
 const gm = (...chunks: { parts?: object[]; finish?: string; usage?: object; ground?: object; block?: string }[]): Answer => ({ sse: chunks.map((c) => [null, { ...(c.block ? { promptFeedback: { blockReason: c.block } } : { candidates: [{ index: 0, content: { role: "model", parts: c.parts ?? [] }, ...(c.finish ? { finishReason: c.finish } : {}), ...(c.ground ? { groundingMetadata: c.ground } : {}) }] }), usageMetadata: c.usage ?? { promptTokenCount: 90, cachedContentTokenCount: 40, candidatesTokenCount: 10, thoughtsTokenCount: 5 } }]) });
 test("Gemini: 사고 서명을 지킨 채 도구를 쓰고, 사용량과 출처를 읽는다", async () => {
@@ -80,6 +103,6 @@ test("이미지: Gemini와 OpenAI에 기준 그림을 함께 보내고 결과를
   start(ok); const y = hooks(); assert.equal((await openai(opt).image!({ ...c, model: "gpt-image-2.6-sunburst" }, y.h)).data!.toString(), "IMG"); assert.equal(got[0].url, "/images/edits"); assert.match(got[0].raw, /1024x1536/); assert.match(got[0].raw, /filename="ref-1.png"/); assert.equal(y.u[0].imageOutput, 1000); start(ok); await openai(opt).image!({ ...c, refs: [], ratio: "1:1" }, hooks().h); assert.equal(got[0].url, "/images/generations"); assert.equal(got[0].body.size, "1024x1024");
 });
 test("오류 응답과 끊김을 구분한다", async () => {
-  for (const make of [anthropic, openai, google]) { start(...Array.from({ length: 3 }, () => ({ status: 401, json: { error: { message: "bad key", code: 401, status: "UNAUTHENTICATED" } } }))); await assert.rejects(make(opt).run(base({}), hooks().h), (e: any) => e.status === 401); }
+  for (const make of [anthropic, openai, google, openrouter]) { start(...Array.from({ length: 3 }, () => ({ status: 401, json: { error: { message: "bad key", code: 401, status: "UNAUTHENTICATED" } } }))); await assert.rejects(make(opt).run(base({}), hooks().h), (e: any) => e.status === 401); }
   start({ ...cl([{ type: "text", text: "가" }], "end_turn"), cut: true }); const full = queue[0].sse!; queue[0] = { sse: full.slice(0, 3), cut: true }; const x = hooks(); await assert.rejects(anthropic(opt).run(base({}), x.h)); assert.equal(x.u.length, 0);
 });

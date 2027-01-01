@@ -17,7 +17,7 @@ flowchart LR
     W & K <--> FS[(이미지·첨부)]
     BK[백업] --> DB & FS
   end
-  K -->|API| AI[Claude · OpenAI · Gemini]
+  K -->|API| AI[Claude · OpenAI · Gemini · OpenRouter]
   BK -->|암호화| S3[(외부 저장소)]
   classDef app fill:#dbeafe,stroke:#2563eb,color:#111
   classDef data fill:#dcfce7,stroke:#16a34a,color:#111
@@ -103,7 +103,7 @@ flowchart LR
 
 ### 외부로 나가는 정보
 
-원고 일부와 설정이 선택한 AI 제공사로 전송된다. 초대 안내에 제공사, 전송 범위, 보존 정책 링크를 적고 작업 화면에서도 어느 모델로 보내는지 표시한다.
+원고 일부와 설정이 선택한 AI 제공사로 전송된다. 초대 안내에 제공사, 전송 범위, 보존 정책 링크를 적고 작업 화면에서도 어느 모델로 보내는지 표시한다. OpenRouter 모델은 중계 회사와 실제 서버를 돌리는 회사 두 곳을 거치며, 이 사실도 초대 안내에 적는다.
 
 ## 백업과 복원
 

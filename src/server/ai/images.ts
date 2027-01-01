@@ -68,7 +68,7 @@ export const imageSchema = z.object({
 });
 export type ImageRequest = z.output<typeof imageSchema>;
 const WHAT = { cover: "웹소설 표지 그림. 제목이 놓일 위쪽을 비워 둔다.", illustration: "소설 삽화", entry: "설정 자료 그림. 단순한 배경에서 대상의 외형이 분명히 보이게 한다.", note: "소설 자료 그림", map: "지도풍 자료 그림" };
-const MAX_REFS = { google: 14, openai: 10, anthropic: 0 };
+const MAX_REFS = { google: 14, openai: 10, openrouter: 10, anthropic: 0 };
 
 /** 요청마다 화풍, 외형, 회차별 모습, 장면을 서버가 같은 순서로 조립한다. 외형은 작가가 쓴 글을 그대로 넣는다. */
 export function compose(work: Work, r: ImageRequest) {

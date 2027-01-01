@@ -4,19 +4,20 @@ import { CHAT_TOOLS, TASKS } from "../server/ai/prompts.ts";
 import { chatHistory, finish, type Run, type RunInput } from "../server/ai/tasks.ts";
 import { workTools } from "../server/ai/tools.ts";
 import { finishImage, imageData } from "../server/ai/images.ts";
-import type { Hooks, Provider, Usage } from "../server/ai/types.ts";
+import { ProviderError, type Hooks, type Provider, type Usage } from "../server/ai/types.ts";
 import { anthropic } from "../server/ai/providers/anthropic.ts";
 import { openai } from "../server/ai/providers/openai.ts";
 import { google } from "../server/ai/providers/google.ts";
+import { openrouter } from "../server/ai/providers/openrouter.ts";
 import { fake } from "../server/ai/providers/fake.ts";
 import { secret } from "../server/secrets.ts";
 
-const KEYS: Record<ProviderName, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GEMINI_API_KEY" };
+const KEYS: Record<ProviderName, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GEMINI_API_KEY", openrouter: "OPENROUTER_API_KEY" };
 const made: Partial<Record<ProviderName, Provider>> = {};
 function provider(p: ProviderName): Provider {
   if (FAKE) return fake;
   const apiKey = secret(KEYS[p]); if (!apiKey) throw Object.assign(new Error("no key"), { code: "no_key" });
-  return (made[p] ??= { anthropic, openai, google }[p]({ apiKey }));
+  return (made[p] ??= { anthropic, openai, google, openrouter }[p]({ apiKey }));
 }
 /** 키 자체가 아니라 키가 있는지만 알린다. 웹 서버는 키를 읽지 않는다. */
 export const announce = () => setSetting("providers", Object.fromEntries(Object.entries(KEYS).map(([p, k]) => [p, !!secret(k)])));
@@ -35,6 +36,7 @@ export const reap = (now = Date.now()) => db().prepare("UPDATE ai_runs SET statu
 
 function codeOf(e: unknown): string {
   const x = e as { status?: number; code?: unknown };
+  if (e instanceof ProviderError) return e.code;
   if (x.status === 401 || x.status === 403) return "provider_auth"; if (x.status === 429) return "rate_limited"; if (x.status === 400 || x.status === 404 || x.status === 413 || x.status === 422) return "provider_rejected";
   if (x.status && x.status >= 500) return "overloaded"; if (typeof x.code === "string" && ["no_key", "budget", "provider", "network", "bad_image"].includes(x.code)) return x.code; if (x.status === undefined && e instanceof Error && /connection|fetch|socket|terminated|network/i.test(`${e.name} ${e.message}`)) return "network";
   return "internal";

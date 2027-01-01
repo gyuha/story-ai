@@ -9,7 +9,9 @@ export type Call = {
   schema?: { name: string; schema: object }; web?: number;
   maxOutput: number; maxSteps: number;
 };
-export type Usage = { model?: string; input: number; cacheRead: number; cacheWrite: number; output: number; imageOutput?: number; searches: number };
+export type Usage = { model?: string; input: number; cacheRead: number; cacheWrite: number; output: number; imageOutput?: number; searches: number;
+  /** 제공사가 알려 준 실제 청구액(마이크로달러). 있으면 가격표로 계산하지 않는다. */
+  cost?: number };
 export type Hooks = {
   signal: AbortSignal; onText: (t: string) => void;
   /** 요청을 보내기 직전에 부른다. 남은 예약액으로 최악의 비용을 감당하지 못하면 false. */

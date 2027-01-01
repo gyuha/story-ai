@@ -19,7 +19,7 @@ export function Home() {
     {w.archived ? <Act run={async () => { await patch(`/works/${w.id}`, { archived: false }); await load(); }}>다시 꺼내기</Act> : <Act run={async () => { await patch(`/works/${w.id}`, { archived: true }); await load(); toast(`‘${w.title}’을 보관했습니다.`); }}>보관</Act>}</li>;
   return <main className="home"><Top title="내 작품"><a className="btn" href="/trash">휴지통</a><a className="btn" href="/account">내 계정</a>{me?.role === "owner" && <a className="btn" href="/admin">사용량과 초대</a>}<Act run={logout}>로그아웃</Act></Top>
     <div className="wrap">{!data ? <Loading error={error} retry={load} /> : <>
-      {top ? <section className="resume" aria-label="최근 작품"><span className="cover">{top.cover ? <img src={pic(top.id, top.cover, 400)} alt={`${top.title} 표지`} /> : <span className="nocover" aria-hidden>{top.title}</span>}</span>
+      {top ? <section className="resume" aria-label="최근 작품"><Stars /><span className="cover">{top.cover ? <img src={pic(top.id, top.cover, 400)} alt={`${top.title} 표지`} /> : <span className="nocover" aria-hidden>{top.title}</span>}</span>
         <div className="txt"><h2>{top.title}</h2>{top.last && <p className="muted">{top.last.no}화 {top.last.title === `${top.last.no}화` ? "" : `${top.last.title}, `}{ago(top.last.updatedAt)}까지 씀</p>}{top.last?.line && <blockquote>{top.last.line}</blockquote>}
           <div className="row"><a className="btn main" href={top.last ? `/w/${top.id}/write/${top.last.id}` : `/w/${top.id}`}>이어서 쓰기</a><Act run={async () => { await patch(`/works/${top.id}`, { archived: true }); await load(); toast(`‘${top.title}’을 보관했습니다.`); }}>보관</Act></div></div></section>
         : <p>아직 작품이 없습니다. 아래에서 첫 작품을 시작하세요.</p>}
@@ -33,6 +33,11 @@ export function Home() {
     {open === "import" && <Import close={() => setOpen("")} done={(id) => location.assign(`/w/${id}`)} />}
   </main>;
 }
+
+/** 첫 화면의 밤 띠를 꾸미는 별자리. 뜻은 없다. */
+const Stars = () => <svg className="stars" viewBox="0 0 340 370" preserveAspectRatio="xMaxYMid slice" aria-hidden><path d="M70 96 158 52 236 118 306 74M236 118 204 226 288 290" fill="none" stroke="#fff" strokeOpacity=".28" />
+  {[["#ff64c8", 158, 52, 12], ["#62aef0", 236, 118, -8], ["#dd5b00", 204, 226, 6], ["#2a9d99", 306, 74, 18], ["#d6b6f6", 288, 290, -14]].map(([c, x, y, r]) => <rect key={c} x={-13} y={-13} width={26} height={26} rx={7} fill={c as string} transform={`translate(${x} ${y}) rotate(${r})`} />)}
+  {[[70, 96, 3], [110, 180, 1.5], [268, 30, 1.5], [150, 130, 2], [310, 190, 2], [130, 300, 2], [226, 330, 1.5], [60, 250, 1.5]].map(([x, y, r]) => <circle key={`${x}`} cx={x} cy={y} r={r} fill="#fff" />)}</svg>;
 
 type Start = { premises: { title: string; synopsis: string }[]; characters: { name: string; description: string }[]; conflicts: { title: string; detail: string }[] };
 /** 고른 것만 설정집과 플롯에 저장한다. */
