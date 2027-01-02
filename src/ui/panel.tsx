@@ -21,7 +21,7 @@ export function Panel({ tab, setTab, wide, setWide, mine }: { tab: Tab; setTab: 
 type Msg = { id: string; role: "user" | "assistant"; text: string; segment: number; run?: { id: string; status: Run["status"]; modelName: string; cost: number | null; message: string | null; refs: Item[]; truncated: boolean; items: Item[]; partial: string }; proposals: P[] };
 function Talk({ mine }: { mine: string[] }) {
   const s = useSpace(), base = `/works/${s.workId}`, chats = useGet<{ id: string; title: string }[]>(`${base}/chats`), [chat, setChat] = useStored<string | null>(`ui:chat:${s.workId}`, null), cur = chats.data?.some((c) => c.id === chat) ? chat : null, msgs = useGet<Msg[]>(cur ? `${base}/chats/${cur}` : null), [model, setModel] = useState(""), [text, setText] = useState(""), end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
-  const ep = s.view === "write" ? s.ep : null, e = s.ep ? s.eps.get(s.ep) : undefined, busy = !!msgs.data?.some((m) => m.run && live(m.run.status)), opt = s.options, group = opt?.groups.find((g: any) => g.id === "chat");
+  const ep = s.view === "write" ? s.ep : null, e = s.ep ? s.eps.get(s.ep) : undefined, busy = !!msgs.data?.some((m) => m.run && live(m.run.status)), opt = s.options, group = opt?.groups.find((g: any) => g.id === "chat"), can = opt?.models.filter((m: any) => m.ready && m.groups.includes("chat")) ?? [], now = model || group?.model;
   const cost = useCost(s.workId, busy ? null : { task: "chat", chatId: cur ?? "", text: pad(text) || "가", ...(s.ep ? { episodeId: s.ep } : {}), ...(s.ask?.selection ? { selection: s.ask.selection } : {}), ...(model ? { model } : {}) });
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.data?.length]);
   useEffect(() => { if (s.ask) box.current?.focus(); }, [s.ask]);
@@ -40,7 +40,7 @@ function Talk({ mine }: { mine: string[] }) {
     <div ref={end} /></div>
     <form className="say" onSubmit={(ev) => { ev.preventDefault(); send(text).catch(oops); }}>{s.ask?.selection && <p className="sel"><span>고른 문장: {s.ask.selection.slice(0, 80)}{s.ask.selection.length > 80 && "…"}</span><button type="button" className="link" onClick={() => s.setAsk(null)}>빼기</button></p>}
       <textarea ref={box} rows={2} aria-label="AI에게 요청" placeholder={e ? `${epName(e)}을 보며 묻기` : "작품에 대해 묻기"} value={text} maxLength={20000} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) { ev.preventDefault(); send(text).catch(oops); } }} /><button className="btn main" disabled={busy}><SendHorizontalIcon />보내기</button>
-      {opt && <select className="model" aria-label="대화에 쓸 모델" value={model || group?.model} onChange={(ev) => setModel(ev.target.value)}>{opt.models.filter((m: any) => m.groups.includes("chat")).map((m: any) => <option key={m.id} value={m.id} disabled={!m.ready}>{m.name}{m.ready ? "" : " (키 없음)"}</option>)}</select>}{cost && <p className="muted">{cost.error ?? most(cost.reserve, cost.provider)}</p>}</form></>;
+      {opt && <select className="model" aria-label="대화에 쓸 모델" value={now} onChange={(ev) => setModel(ev.target.value)}>{!can.some((m: any) => m.id === now) && <option value={now}>{opt.models.find((m: any) => m.id === now)?.name ?? group?.modelName} (쓸 수 없음)</option>}{can.map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}{cost && <p className="muted">{cost.error ?? most(cost.reserve, cost.provider)}</p>}</form></>;
 }
 
 /** 원고에 대한 요청과 아직 고르지 않은 제안. 새로고침해도 서버에서 다시 찾는다. */
