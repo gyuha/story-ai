@@ -53,7 +53,7 @@ export function Space({ workId }: { workId: string }) {
       {o.data?.fake && <span className="tag" title="실제 AI에 연결되지 않았습니다.">시험용 AI</span>}
       <span className="end"><button className="btn aibtn" aria-expanded={ai.on} onClick={() => { setAi({ ...ai, on: !ai.on }); setWide(false); }}><SparklesIcon />{ai.on ? "AI 닫기" : "AI 열기"}</button></span></header>
       {sheet && <div className="keep" hidden={view !== "write" || !id}><Write key={sheet} id={sheet} /></div>}
-      {view === "write" && id ? null : view === "finish" && id ? <Finish key={id} id={id} /> : view === "plot" ? <Plot /> : view === "bible" ? <Bible key={id ?? ""} /> : view === "research" ? <Research key={id ?? ""} /> : view === "image" ? <Images key={id ?? ""} /> : view === "settings" ? <Settings /> : view === "search" ? <Search /> : <div className="scroll"><p className="muted">{first ? "여는 중입니다." : "회차가 없습니다. 왼쪽에서 회차를 추가하세요."}</p></div>}</main>
+      {view === "write" && id ? null : view === "finish" && id ? <Finish key={id} id={id} /> : view === "plot" ? <Plot /> : view === "bible" ? <Bible /> : view === "research" ? <Research key={id ?? ""} /> : view === "image" ? <Images key={id ?? ""} /> : view === "settings" ? <Settings /> : view === "search" ? <Search /> : <div className="scroll"><p className="muted">{first ? "여는 중입니다." : "회차가 없습니다. 왼쪽에서 회차를 추가하세요."}</p></div>}</main>
     {ai.on && <Panel tab={ai.tab} setTab={(tab) => setAi({ on: true, tab })} wide={wide} setWide={setWide} mine={runs} />}
   </div></Ctx.Provider>;
 }

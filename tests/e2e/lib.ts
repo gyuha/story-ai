@@ -28,7 +28,7 @@ export async function close() { await browser.close(); for (const k of kids) k.k
 
 export async function page(ctx: BrowserContext): Promise<Page> {
   const p = await ctx.newPage(); p.setDefaultTimeout(15_000);
-  p.on("pageerror", (e) => errors.push(`${p.url()} ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of (4\d\d|503)|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION/.test(m.text())) errors.push(`${p.url()} ${m.text()}`); });
+  p.on("pageerror", (e) => errors.push(`${p.url()} ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of (4\d\d|503)|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION/.test(m.text()) && !(web.killed && m.text().includes("ERR_INCOMPLETE_CHUNKED_ENCODING"))) errors.push(`${p.url()} ${m.text()}`); });
   p.on("dialog", (d) => void d.accept()); return p;
 }
 /** 비밀번호로 가입한 사람. 화면이 아니라 API로 준비할 때 쓴다. */

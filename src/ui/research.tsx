@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, del, get, num, post, put, when } from "./api.ts";
-import { Act, epName, EpSelect, Field, Form, Loading, oops, toast, useGet } from "./parts.tsx";
+import { Act, Dialog, epName, EpSelect, Field, Form, Loading, oops, toast, useGet } from "./parts.tsx";
 import { Basis, live, RunLive, type Run } from "./run.tsx";
 import { useSpace } from "./ctx.ts";
 import { BrushIcon, FileTextIcon, FileUpIcon, GlobeIcon, HistoryIcon, LibraryIcon, LinkIcon, MessageCircleIcon, PlusIcon, SearchIcon, StickyNoteIcon, Trash2Icon, UnlinkIcon, UploadIcon, type LucideIcon } from "lucide-react";
@@ -33,17 +33,35 @@ function Findings({ r }: { r: Found }) {
 function Sources({ list }: { list: Src[] }) {
   return list.length ? <section><h3><GlobeIcon />출처</h3><ol className="srcs">{list.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title || x.url}</a> <span className="muted">{URL.canParse(x.url) ? new URL(x.url).hostname : ""}</span>{x.cited && <blockquote>{x.cited}</blockquote>}</li>)}</ol></section> : null;
 }
+type Open = { id: string; from?: DOMRect };
 function Find() {
-  const s = useSpace(), base = `/works/${s.workId}`, runs = useGet<Run[]>(`${base}/runs?task=research`), [cur, setCur] = useState<string>(), going = runs.data?.find((r) => live(r.status))?.id, id = cur ?? going, shown = runs.data?.find((r) => r.id === id && r.status === "succeeded");
+  const s = useSpace(), base = `/works/${s.workId}`, runs = useGet<Run[]>(`${base}/runs?task=research`), [cur, setCur] = useState<string>(), [open, setOpen] = useState<Open>(), id = cur ?? runs.data?.find((r) => live(r.status))?.id, past = runs.data?.filter((r) => r.id !== id) ?? [], shown = runs.data?.find((r) => r.id === open?.id);
+  // 방금 시작한 조사가 끝나면 결과를 바로 펼친다.
+  const done = async (r: Run) => { await runs.load(); if (r.id === cur && r.status === "succeeded") { setCur(undefined); setOpen({ id: r.id }); } };
   return <><p className="muted">웹에서 찾은 내용을 출처와 함께 정리합니다. 원고와 설정은 보내지 않고, 아래에 적은 질문과 배경만 보냅니다.</p>
     <section className="panelbox"><Form className="stack" run={async (d) => { const { runId } = await post(`${base}/ai`, { task: "research", question: d.q, background: d.bg }); setCur(runId); }}><Field label="조사할 질문" hint="예: 조선 후기 하급 관리의 하루 일과와 녹봉"><textarea name="q" rows={2} required maxLength={2000} /></Field><Field label="배경(선택)" hint="검색에 도움이 되는 시대나 장소만 적으세요."><input name="bg" maxLength={1000} /></Field><div><button className="btn main"><SearchIcon />조사 시작</button></div></Form></section>
-    {id && !shown && <RunLive key={id} work={s.workId} id={id} done={() => void runs.load()} />}
-    {shown && <Result key={shown.id} r={shown} />}
-    {!!runs.data?.length && <section><h2><HistoryIcon />지난 조사</h2><ul className="lines">{runs.data.map((r) => <li key={r.id}><button className="link" onClick={() => setCur(r.id)}>{r.result?.question ?? (live(r.status) ? "진행 중인 조사" : r.message ?? "취소한 조사")}</button><span className="muted">{when(r.createdAt)}</span></li>)}</ul></section>}</>;
+    {id && <RunLive key={id} work={s.workId} id={id} done={done} />}
+    {!!past.length && <section aria-label="지난 조사"><h2><HistoryIcon />지난 조사</h2><ul className="cards">{past.map((r) => <li key={r.id}><Card r={r} open={(from) => setOpen({ id: r.id, from })} /></li>)}</ul></section>}
+    {shown && <Dialog read title={titleOf(shown)} close={() => setOpen(undefined)}><Unfold from={open!.from} />{shown.status === "succeeded" ? <Result r={shown} /> : <RunLive work={s.workId} id={shown.id} done={() => void runs.load()} />}</Dialog>}</>;
+}
+const titleOf = (r: Run) => r.result?.question ?? (live(r.status) ? "진행 중인 조사" : r.status === "cancelled" ? "취소한 조사" : "실패한 조사");
+function Card({ r, open }: { r: Run; open: (from: DOMRect) => void }) {
+  const f = r.result as Found | null, gist = f ? f.segments.map((x) => x.text).join("").split("\n").find((l) => l.startsWith("- "))?.slice(2) : r.message, n = new Set(f?.segments.flatMap((x) => x.sources.map((y) => y.url))).size;
+  return <button aria-haspopup="dialog" onClick={(e) => open(e.currentTarget.getBoundingClientRect())}><b>{titleOf(r)}</b>{gist && <span className="gist">{gist}</span>}<small>{when(r.createdAt)}{f && <span><GlobeIcon />출처 {n}개</span>}</small></button>;
+}
+/** 창이 누른 카드 자리에서 커지며 펼쳐진다. */
+function Unfold({ from }: { from?: DOMRect }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!from || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const f = requestAnimationFrame(() => { const d = ref.current?.closest("dialog"); if (!d) return; const r = d.getBoundingClientRect(); d.animate([{ transform: `translate(${from.x + from.width / 2 - r.x - r.width / 2}px,${from.y + from.height / 2 - r.y - r.height / 2}px) scale(${from.width / r.width})`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+    return () => cancelAnimationFrame(f);
+  }, []);
+  return <span ref={ref} hidden />;
 }
 function Result({ r }: { r: Run }) {
   const s = useSpace(), res = r.result as Found;
-  return <section className="panelbox" aria-label="조사 결과"><h2>{res.question}</h2><Findings r={res} /><Form className="form" run={async (d) => { const n = await post(`/works/${s.workId}/notes/from-run`, { runId: r.id, title: d.title, tags: split(d.tags) }); s.changed("note"); toast("자료함에 저장했습니다."); s.go(`research/${n.id}`); }}><Field label="저장할 제목"><input name="title" defaultValue={res.question.slice(0, 200)} maxLength={300} /></Field><Field label="태그" hint="쉼표로 나눕니다."><input name="tags" /></Field><div className="full"><button className="btn main"><LibraryIcon />자료함에 저장</button></div></Form><Basis run={r} /></section>;
+  return <section aria-label="조사 결과"><Findings r={res} /><Form className="form" run={async (d) => { const n = await post(`/works/${s.workId}/notes/from-run`, { runId: r.id, title: d.title, tags: split(d.tags) }); s.changed("note"); toast("자료함에 저장했습니다."); s.go(`research/${n.id}`); }}><Field label="저장할 제목"><input name="title" defaultValue={res.question.slice(0, 200)} maxLength={300} /></Field><Field label="태그" hint="쉼표로 나눕니다."><input name="tags" /></Field><div className="full"><button className="btn main"><LibraryIcon />자료함에 저장</button></div></Form><Basis run={r} /></section>;
 }
 function AskNotes() {
   const s = useSpace(), n = useNotes(), [pick, setPick] = useState<string[]>([]), [run, setRun] = useState<string>(), [r, setR] = useState<Run>(), title = (id: string) => n.data?.find((x) => x.id === id)?.title ?? "지운 자료";

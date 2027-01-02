@@ -31,12 +31,18 @@ export function Act({ run, children, className = "btn", disabled, ...rest }: { r
   const [busy, set] = useState(false), live = useRef(true); useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   return <button type="button" {...rest} className={className} disabled={disabled} aria-busy={busy || undefined} onClick={async () => { if (busy) return; set(true); try { await run(); } catch (e) { oops(e); } if (live.current) set(false); }}>{children}</button>;
 }
-export function Dialog({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+/** 탭 줄. 좌우 화살표로도 옮긴다. 내용 칸은 id를 panel(k)로, aria-labelledby를 `${id}-${k}`로 준다. */
+export function Tabs<K extends string>({ id, label, items, cur, pick, panel, children }: { id: string; label: string; items: readonly (readonly [K, string, ReactNode, ReactNode?])[]; cur: K; pick: (k: K) => void; panel: (k: K) => string; children?: ReactNode }) {
+  return <div className="tabs"><div role="tablist" aria-label={label}>{items.map(([k, t, icon, more], i) => <button key={k} role="tab" id={`${id}-${k}`} aria-selected={cur === k} aria-controls={panel(k)} tabIndex={cur === k ? 0 : -1} onClick={() => pick(k)} onKeyDown={(e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? items.length - 1 : 0; if (d) { const n = items[(i + d) % items.length][0]; pick(n); document.getElementById(`${id}-${n}`)?.focus(); } }}>{icon}{t}{more}</button>)}</div>{children}</div>;
+}
+/** read는 읽는 창이다. 제목과 닫기 버튼이 늘 보이고, 아래쪽 입력칸으로 건너뛰지 않고 맨 위에서 시작한다. */
+export function Dialog({ title, close, children, wide, read }: { title: string; close: () => void; children: ReactNode; wide?: boolean; read?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
   useEffect(() => { const d = ref.current!, back = document.activeElement as HTMLElement | null; d.showModal();
     // 창을 열면 닫기 버튼이 아니라 첫 입력칸에서 시작한다.
-    d.querySelector<HTMLElement>("input:not([type=checkbox],[type=radio]),textarea,select")?.focus(); return () => { d.close(); back?.isConnected && back.focus(); }; }, []);
-  return <dialog ref={ref} className={wide ? "dlg wide" : "dlg"} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }}>
+    if (!read) d.querySelector<HTMLElement>("input:not([type=checkbox],[type=radio]),textarea,select")?.focus();
+    return () => { d.close(); back?.isConnected && back.focus(); }; }, []);
+  return <dialog ref={ref} className={wide ? "dlg wide" : read ? "dlg read" : "dlg"} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); close(); }}>
     <div className="dhead"><h2 id={id}>{title}</h2><button type="button" className="btn" onClick={close}><XIcon />닫기</button></div>{children}</dialog>;
 }
 export function Field({ label, children, full, hint }: { label: string; children: ReactNode; full?: boolean; hint?: string }) { return <label className={full ? "field full" : "field"}><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>; }

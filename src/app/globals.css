@@ -72,6 +72,8 @@ mark{background:var(--orange-wash);color:inherit;box-shadow:inset 0 -2px 0 var(-
 /* 원고에서는 아래쪽 이어쓰기 막대와 입력칸을 가리지 않게 위에 띄운다. */
 body:has(.keep:not([hidden])) .toast{top:144px;bottom:auto}
 .dlg{border:1px solid var(--line);box-shadow:var(--float);background:var(--surface);color:inherit;width:min(560px,94vw);max-height:90vh;padding:24px 28px 28px;border-radius:var(--r-lg);overflow:auto}.dlg.wide{width:min(1040px,96vw)}
+.dlg.read{width:min(760px,94vw);padding-top:0}.dlg.read .dhead{position:sticky;top:0;z-index:1;margin:0 -28px 16px;padding:16px 28px;background:var(--surface);border-bottom:1px solid var(--line)}.dlg.read .dhead h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.dlg.read>section>*+*{margin-top:24px}.dlg .panelbox{border:0;border-radius:0;padding:0}.dlg .panelbox+.panelbox{border-top:1px solid var(--line);padding-top:16px}.dlg .panelbox>h3:first-child{margin:0;padding:0;border:0}.dlg form:has(>.panelbox)>.row:last-child{position:sticky;bottom:-28px;margin:0 -28px -28px;padding:12px 28px;background:var(--surface);border-top:1px solid var(--line)}
+.aifill{display:grid;gap:10px;padding:14px 16px;background:#f1f7fd;border:1px solid #c9e0f5;border-radius:var(--r-md)}.aifill .btn>.lucide{color:var(--blue-deep)}
 .dlg::backdrop{background:rgb(0 0 0/.4)}
 .dhead{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:16px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two section{display:grid;gap:10px;align-content:start}
@@ -141,7 +143,7 @@ body:has(.keep:not([hidden])) .toast{top:144px;bottom:auto}
 
 /* 오른쪽 창. 옅은 파랑은 어디서나 AI가 쓴 것, 쓸 것을 뜻한다. */
 .right{background:var(--surface);border-left:1px solid var(--line);min-width:0;min-height:0;display:flex;flex-direction:column}
-.tabs{flex:none;height:52px;display:flex;align-items:end;padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface)}.tabs>div{display:flex}
+.tabs{flex:none;height:52px;display:flex;align-items:end;padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface)}.tabs>div{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none}.tabs [role=tab]{white-space:nowrap}
 .tabs [role=tab]{display:inline-flex;align-items:center;gap:6px;padding:12px 10px;color:var(--soft)}.tabs [aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--blue)}.tabs [aria-selected=true] .lucide{color:var(--blue)}
 .widebtn{display:inline-flex;align-items:center;gap:4px;font-size:14px;padding-bottom:13px;white-space:nowrap}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -173,7 +175,7 @@ body:has(.keep:not([hidden])) .toast{top:144px;bottom:auto}
 .thread .e:not(.s,.ok)::after{background:var(--surface)}
 .thread .late .in::before{background:var(--orange)}.thread .late .in::after{border-color:var(--orange)}.thread .late .s::after{background:var(--orange)}.gone{opacity:.7;text-decoration:line-through}
 .scenes{counter-reset:s}.scenes li{counter-increment:s;display:grid;grid-template-columns:24px 1fr auto;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.scenes li::before{content:counter(s);color:var(--soft)}
-details.panelbox+details.panelbox{margin-top:8px}
+details.panelbox{padding-block:14px}details.panelbox+details.panelbox{margin-top:8px}.tabs select{width:auto;max-width:45%;align-self:center;margin-left:auto;padding:4px 8px;font-size:14px}
 .time li{display:grid;grid-template-columns:150px 1fr auto;gap:16px;padding:14px 0;border-top:1px solid var(--line)}.time li:first-child{border:0}.time time{color:var(--soft)}
 .look+.look{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .sub2{border-top:1px solid var(--line);padding-top:12px}.sub2 .check{align-self:end}
@@ -181,6 +183,8 @@ details.panelbox+details.panelbox{margin-top:8px}
 .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}.imgs img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;margin-bottom:6px;border-radius:var(--r-lg);background:var(--line)}.imgs button{width:100%}.imgs small{display:block}
 .shot img{display:block;border-radius:var(--r-lg);max-height:70vh;width:auto;height:auto}.shot figcaption{font-size:14px;color:var(--soft);margin-top:6px}.made{max-height:60vh}img.full{max-height:70vh}
 .base{display:flex;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.base img,.nopic{width:64px;height:80px;object-fit:cover;flex:none;border-radius:var(--r-md)}.nopic{font-size:13px;color:var(--soft);border:1px dashed var(--faint);display:grid;place-content:center;padding:6px;text-align:center}
+.cards{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px}.cards li{display:grid}
+.cards button{display:flex;flex-direction:column;gap:8px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--lift);transition:border-color .12s,box-shadow .12s}.cards button:hover{border-color:var(--hue);box-shadow:var(--float)}.cards b{font-weight:600}.cards b,.gist{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.gist{-webkit-line-clamp:3;color:var(--soft);font-size:14px}.cards small{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:auto;color:var(--soft)}.cards small span{display:inline-flex;align-items:center;gap:4px}.cards .pinnable{grid-template-rows:1fr auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--lift)}.cards .pinnable:has(button:hover){border-color:var(--hue);box-shadow:var(--float)}.cards .pinnable>button{padding-bottom:6px;border:0;background:none;box-shadow:none}.pinnable>label{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 16px 8px;font-size:14px;cursor:pointer}.finder{position:relative;display:flex;align-items:center;gap:12px;margin-top:20px}.finder .lucide{position:absolute;left:12px;color:var(--soft);pointer-events:none}.finder input{flex:1;min-width:0;max-width:420px;padding-left:38px}.finder span{white-space:nowrap}
 .found{line-height:1.8}.found>*+*{margin-top:10px}.found h3{margin-top:20px}.srcs li{margin-top:8px}.srcs blockquote,.panelbox blockquote{color:var(--soft);font-size:14px}
 sup{line-height:0;font-size:12px}
 .order li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}

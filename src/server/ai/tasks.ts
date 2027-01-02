@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { db, newId } from "../db.ts";
 import { bad, HttpError, nfc, notFound, type User, type Work } from "../http.ts";
-import { entries, entrySchema, foreshadows } from "../bible.ts";
+import { entries, entrySchema, foreshadows, KIND_NAME } from "../bible.ts";
 import { episode, order } from "../manuscript.ts";
 import { profile } from "../routes/works.ts";
 import { matcher } from "../../shared/mentions.ts";
 import { build, name, workInfo, type Item } from "./context.ts";
 import { reserve } from "./budget.ts";
 import { model as modelById, pick, ready, worst, type Model } from "./catalog.ts";
-import { CHAT_TOOLS, PROMPT_VERSION, TASKS, type TaskName } from "./prompts.ts";
+import { CHAT_TOOLS, PROMPT_VERSION, schemaOf, TASKS, type TaskName } from "./prompts.ts";
 import { insert, textChange, type Draft } from "./proposals.ts";
 import { inputBound, type Effort, type Reply } from "./types.ts";
 
@@ -23,6 +23,7 @@ export const taskSchema = z.discriminatedUnion("task", [
   z.object({ task: z.literal("continue"), episodeId: ep, version: z.number().int(), at: z.number().int().min(0), chars: size, instruction: ask, ...extra }),
   z.object({ task: z.literal("revise"), episodeId: ep, version: z.number().int(), from: z.number().int().min(0), to: z.number().int(), mode: z.enum(["fix", "expand", "shrink", "tone"]), instruction: ask, ...extra }),
   z.object({ task: z.literal("ideas"), episodeId: ep.optional(), kind: z.enum(["전개", "대사", "이름", "제목"]), instruction: ask, ...extra }),
+  z.object({ task: z.literal("entry"), kind: z.enum(["character", "place", "item", "faction", "term", "event", "rule"]), draft: z.string().max(20_000).transform(nfc).default(""), instruction: ask, ...extra }),
   z.object({ task: z.literal("start"), instruction: z.string().trim().min(1, "아이디어를 한 문장이라도 적어 주세요.").max(4000).transform(nfc), ...extra }),
   z.object({ task: z.literal("chat"), chatId: z.string(), text: z.string().trim().min(1, "질문을 적어 주세요.").max(20_000).transform(nfc), episodeId: ep.optional(), selection: z.string().max(20_000).transform(nfc).optional(), ...extra }),
   z.object({ task: z.enum(["synopsis", "summarize", "check", "review"]), episodeId: ep, ...extra }),
@@ -70,6 +71,10 @@ export function prepare(work: Work, b: TaskInput): Prepared {
     maxOutput = Math.min(64_000, 6000 + target.length * (b.mode === "expand" ? 6 : 3)); Object.assign(meta, { from: b.from, to: b.to, version: b.version });
   } else if (b.task === "ideas") {
     ctx({ before: body.slice(-6000), look: b.instruction }, `${b.kind} 후보를 서로 다른 방향으로 5개 낸다.${b.instruction ? `\n${b.instruction}` : ""}`); meta.kind = b.kind;
+  } else if (b.task === "entry") {
+    // 이름이 나온 설정만 내용을 보내고, 나머지는 겹치지 않도록 이름만 알린다.
+    const all = entries(work.id).map((x) => `${KIND_NAME[x.kind]} ${x.name}`).join(", ").slice(0, 10_000);
+    ctx({ look: `${b.instruction}\n${b.draft}` }, `새 ${KIND_NAME[b.kind]} 설정 하나를 쓴다.${b.instruction ? `\n${b.instruction}` : ""}${all ? `\n\n${T("이미 있는 이름", all)}` : ""}${b.draft.trim() ? `\n\n${T("작가가 적은 것", b.draft)}` : ""}`); meta.kind = b.kind;
   } else if (b.task === "start") { parts.push({ text: `${workInfo(work)}\n\n${T("요청", `이 아이디어로 시작할 작품을 구상한다.\n${b.instruction}`)}` }); items = [{ kind: "work", label: "작품 정보", included: true }]; }
   else if (b.task === "synopsis") {
     // 줄거리는 이 회차만 읽으면 되므로 설정과 앞 회차를 보내지 않아 비용을 줄인다.
@@ -124,7 +129,7 @@ export function prepare(work: Work, b: TaskInput): Prepared {
     parts.push({ text: `${text}${T("요청", b.text)}` }); maxSteps = CHAT_STEPS; Object.assign(meta, { chatId: b.chatId, segment, text: b.text });
   }
   const input: RunInput = { effort: spec.effort, system: spec.system, parts, maxOutput, maxSteps, web, meta };
-  const chat = b.task === "chat", bound = inputBound({ system: spec.system, history, parts: parts as { text: string }[], tools: chat ? CHAT_TOOLS : undefined, schema: spec.schema });
+  const chat = b.task === "chat", bound = inputBound({ system: spec.system, history, parts: parts as { text: string }[], tools: chat ? CHAT_TOOLS : undefined, schema: schemaOf(b.task, meta) });
   // 대화는 도구로 더 읽을 몫까지 예약한다. 그 몫을 넘기면 작업자가 다음 요청을 보내지 않는다.
   return pin(work, { task: b.task, model, input, items, episodeId: e?.id ?? null, reserve: worst(model, bound, maxOutput, web) + (chat ? worst(model, bound + 60_000, maxOutput) : 0) });
 }

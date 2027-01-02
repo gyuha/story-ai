@@ -2,7 +2,7 @@ import type { Effort, Tool } from "./types.ts";
 import type { Group } from "./catalog.ts";
 
 /** 글이나 스키마를 고치면 올린다. 대화는 이 값이 달라지면 새 구간을 시작한다. */
-export const PROMPT_VERSION = "2027-01-01.1";
+export const PROMPT_VERSION = "2027-01-02.1";
 const BASE = `당신은 한국어 웹소설 작가를 돕는다. 원고의 주인은 작가이고, 당신의 글은 작가가 읽고 고르는 제안이다.
 
 - 작품의 시점, 문체 지침, 쓰지 말 표현을 지킨다.
@@ -20,12 +20,20 @@ const obj = (properties: Record<string, object>) => ({ type: "object", propertie
 const arr = (items: object) => ({ type: "array", items });
 const quote = s("원고에 있는 문장을 한 글자도 바꾸지 않고 옮긴 것");
 
-export type TaskName = "draft" | "continue" | "revise" | "ideas" | "start" | "chat" | "synopsis" | "summarize" | "check" | "review" | "style" | "research" | "ask_notes" | "image_compare" | "image";
+/** 그 종류에 있는 칸만 묻는다. 쓰지 않는 칸까지 물으면 모델이 설명을 거기에 적고 설명 칸은 비우기도 한다. */
+const entryForm = (kind: string) => ({ name: "entry", schema: obj({ name: s("이름. 작가가 정했으면 그대로"), description: s("3~6문장의 설명. 비우지 않는다"), aliases: arr(s("원고에서 이 설정을 가리킬 짧은 표현. 이름과 다른 것으로 1~3개. 다른 뜻으로도 흔히 쓰는 낱말은 뺀다")),
+  ...(["character", "place", "item", "faction"].includes(kind) ? { appearance: s("변하지 않는 겉모습. 그림으로 그릴 수 있게 한두 문장") } : {}), ...(kind === "event" ? { story_date: s("작중 시각. 예: 제국력 307년 겨울") } : {}) }) });
+export const schemaOf = (task: Exclude<TaskName, "image">, meta: Record<string, unknown>) => (task === "entry" ? entryForm(String(meta.kind)) : TASKS[task].schema);
+
+export type TaskName = "draft" | "continue" | "revise" | "ideas" | "entry" | "start" | "chat" | "synopsis" | "summarize" | "check" | "review" | "style" | "research" | "ask_notes" | "image_compare" | "image";
 export const TASKS: Record<Exclude<TaskName, "image">, { group: Group; name: string; effort: Effort; system: string; schema?: { name: string; schema: object } }> = {
   draft: { group: "write", name: "초안", effort: "medium", system: PROSE },
   continue: { group: "write", name: "이어쓰기", effort: "medium", system: `${PROSE}\n- <지금까지 쓴 본문>의 마지막 글자 바로 뒤에 이어질 글만 쓴다. 앞부분을 되풀이하지 않는다.` },
   revise: { group: "polish", name: "다듬기", effort: "low", system: `${PROSE}\n- <고칠 부분>을 대신할 글만 쓴다. 앞뒤 문장과 자연스럽게 이어지게 하고, 요청하지 않은 사건을 더하지 않는다.` },
   ideas: { group: "polish", name: "아이디어", effort: "medium", system: `${BASE}\n- 후보는 표현만 다른 것이 아니라 방향이 서로 달라야 한다.`, schema: { name: "ideas", schema: obj({ ideas: arr(obj({ title: s("한눈에 구별되는 짧은 이름"), body: s("구체적인 내용"), risk: s("이 방향을 고르면 조심할 점. 없으면 빈 글") })) }) } },
+  entry: { group: "polish", name: "설정 초안", effort: "medium", system: `${BASE}
+- 설정집에 넣을 새 설정 하나를 쓴다. 이미 있는 설정과 겹치거나 어긋나지 않게 하고, 작가가 적은 이름과 내용은 살린다.
+- 글을 쓸 때 바로 쓸 수 있게 구체적으로 적는다. 꾸미는 말과 해설은 뺀다.`, schema: entryForm("") },
   start: { group: "polish", name: "작품 구상", effort: "medium", system: `${BASE}\n- 한두 문장의 아이디어에서 서로 다른 방향의 줄거리 3개, 인물 3~5명, 갈등 3개를 낸다.`, schema: { name: "start", schema: obj({ premises: arr(obj({ title: s(), synopsis: s() })), characters: arr(obj({ name: s(), description: s() })), conflicts: arr(obj({ title: s(), detail: s() })) }) } },
   chat: { group: "chat", name: "대화", effort: "medium", system: `${BASE}
 - 작품에 대해 답하기 전에 필요한 회차와 설정을 도구로 찾아 읽는다. 읽지 않은 내용을 아는 것처럼 말하지 않는다.

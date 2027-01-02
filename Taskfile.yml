@@ -22,7 +22,7 @@ tasks:
     cmd: node scripts/owner.ts recover
   dev:
     desc: 개발용으로 웹과 작업자를 함께 켠다 (http://localhost:4400)
-    deps: [web:dev, worker]
+    deps: [web:dev, worker:dev]
   start:
     desc: 빌드한 뒤 웹과 작업자를 함께 켠다 (http://localhost:4400)
     cmds: [task: build, task: run]
@@ -109,6 +109,8 @@ tasks:
   web:dev: { internal: true, cmd: npm run dev }
   web: { internal: true, cmd: npm start }
   worker: { internal: true, cmd: npm run worker }
+  # 코드가 바뀌면 하던 작업을 마친 뒤 스스로 다시 켜진다.
+  worker:dev: { internal: true, cmd: node --watch src/worker/main.ts }
   run: { internal: true, deps: [web, worker] }
   demo:run:
     internal: true

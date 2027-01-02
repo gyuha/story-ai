@@ -1,6 +1,6 @@
 import { db, setSetting } from "../server/db.ts";
 import { cost, FAKE, model, worst, type Model, type ProviderName } from "../server/ai/catalog.ts";
-import { CHAT_TOOLS, TASKS } from "../server/ai/prompts.ts";
+import { CHAT_TOOLS, schemaOf } from "../server/ai/prompts.ts";
 import { chatHistory, finish, type Run, type RunInput } from "../server/ai/tasks.ts";
 import { workTools } from "../server/ai/tools.ts";
 import { finishImage, imageData } from "../server/ai/images.ts";
@@ -63,12 +63,12 @@ export async function execute(run: Run, stopAll?: AbortSignal) {
       if (r.stop === "refusal" || !r.data) return close("failed", "refusal", null);
       const done = await finishImage(run, input, r.data); return db().transaction(() => close("succeeded", null, done())).immediate();
     }
-    const spec = TASKS[run.task], chat = run.task === "chat", tools = chat ? workTools(run.work_id!) : undefined, meta = input.meta as { chatId: string; segment: number };
+    const schema = schemaOf(run.task, input.meta), chat = run.task === "chat", tools = chat ? workTools(run.work_id!) : undefined, meta = input.meta as { chatId: string; segment: number };
     const r = await p.run({ task: run.task, model: run.model, effort: input.effort, system: input.system, history: chat ? chatHistory(meta.chatId, meta.segment) : [], parts: input.parts.map((x) => ("asset" in x ? imageData(run.work_id!, x.asset) : x)),
-      tools: chat ? CHAT_TOOLS : undefined, exec: tools?.exec, schema: spec.schema, web: input.web, maxOutput: input.maxOutput, maxSteps: input.maxSteps }, hooks((n) => worst(m, n, input.maxOutput, web)));
+      tools: chat ? CHAT_TOOLS : undefined, exec: tools?.exec, schema, web: input.web, maxOutput: input.maxOutput, maxSteps: input.maxSteps }, hooks((n) => worst(m, n, input.maxOutput, web)));
     if (r.text.length > text.length) text = r.text;
     if (r.stop === "refusal" || r.stop === "schema" || r.stop === "budget") return close("failed", r.stop, null);
-    if (spec.schema && (r.json === undefined || r.json === null)) return close("failed", r.stop === "length" ? "length" : "schema", null);
+    if (schema && (r.json === undefined || r.json === null || (run.task === "entry" && !String((r.json as { description?: unknown }).description ?? "").trim()))) return close("failed", r.stop === "length" ? "length" : "schema", null);
     db().transaction(() => {
       if (!db().prepare("SELECT 1 FROM works WHERE id=? AND deleted_at IS NULL").get(run.work_id)) return close("cancelled", null, null);
       close("succeeded", null, finish(run, input, r, { refs: tools?.refs ?? [], drafts: tools?.drafts ?? [] }));

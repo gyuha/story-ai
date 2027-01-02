@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import { call, db, para, person, work } from "../helpers.ts";
-import { routes } from "../../src/server/http.ts";
+import { route, routes } from "../../src/server/http.ts";
 
 test("F-WORK-1 남의 작품에 속한 모든 경로가 404이고 아무것도 바뀌지 않는다", async () => {
   const a = await person("owner1", { limit: 50_000_000 }), b = await person("other1"), w = await a.post("/works", { title: "주인의 작품" }), W = `/works/${w.id}`, mine = await b.post("/works", { title: "남의 작품" });
@@ -21,4 +21,7 @@ test("F-WORK-1 남의 작품에 속한 모든 경로가 404이고 아무것도 �
   assert.equal(n, scoped.length); assert.equal(state(), before);
   for (const r of routes.filter((r) => r.access === "owner")) assert.equal((await b.raw(r.method, r.path.replace(/:\w+/g, b.id), r.method === "GET" ? undefined : {})).status, 404, r.path);
   for (const r of routes.filter((r) => r.access === "user" && !r.path.includes(":work"))) assert.equal((await call(r.method, r.path.replace(/:\w+/g, "x"), r.method === "GET" || r.method === "DELETE" ? undefined : {})).status, 401, r.path);
+});
+test("같은 경로를 다시 등록하면 새 코드가 답한다", () => {
+  const n = routes.length; route("GET", "/again", {}, () => "옛"); route("GET", "/again", {}, () => "새"); assert.equal(routes.length, n + 1); assert.equal(routes.pop()!.run({} as never), "새");
 });

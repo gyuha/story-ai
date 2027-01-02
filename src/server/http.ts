@@ -27,7 +27,9 @@ export const routes: Route[] = [];
 type Options<S> = { access?: Access; body?: S; raw?: number; trashed?: boolean };
 /** 경로에 `:work`가 있으면 공통 처리에서 소유자를 확인한다. 개별 기능이 빼먹을 수 없다. */
 export function route<S extends ZodType = ZodType<undefined>>(method: string, path: string, opt: Options<S>, run: (c: Ctx<output<S>>) => unknown) {
-  routes.push({ method, path, access: opt.access ?? "user", body: opt.body, raw: opt.raw, trashed: opt.trashed, run: run as Route["run"] });
+  const r: Route = { method, path, access: opt.access ?? "user", body: opt.body, raw: opt.raw, trashed: opt.trashed, run: run as Route["run"] }, i = routes.findIndex((x) => x.method === method && x.path === path);
+  // 개발 서버는 고친 파일만 다시 읽어 같은 경로를 또 등록한다. 옛 코드가 답하지 않도록 바꿔 넣는다.
+  if (i < 0) routes.push(r); else routes[i] = r;
 }
 
 function match(method: string, path: string) {

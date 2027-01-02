@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, del, pic, post, put, when } from "./api.ts";
-import { Act, epName, EpSelect, Field, Loading, oops, toast, useGet } from "./parts.tsx";
+import { Act, Dialog, epName, EpSelect, Field, Loading, oops, Tabs, toast, useGet } from "./parts.tsx";
+import { Most, pad, RunLive, useCost } from "./run.tsx";
 import { useSpace } from "./ctx.ts";
-import { AlignLeftIcon, BookOpenIcon, BrushIcon, HistoryIcon, MilestoneIcon, NetworkIcon, PencilIcon, PlusIcon, ShirtIcon, Trash2Icon, Undo2Icon, UploadIcon, UserRoundIcon } from "lucide-react";
+import { AlignLeftIcon, BookOpenIcon, BrushIcon, HistoryIcon, LayoutGridIcon, MilestoneIcon, NetworkIcon, PencilIcon, PlusIcon, SearchIcon, ShirtIcon, SparklesIcon, Trash2Icon, Undo2Icon, UploadIcon, UserRoundIcon } from "lucide-react";
 import { KindIcon } from "./icons.tsx";
 
 export const KINDS = [["character", "인물"], ["place", "장소"], ["item", "사물"], ["faction", "세력"], ["term", "용어"], ["event", "사건"], ["rule", "세계 규칙"]] as const;
@@ -16,25 +17,54 @@ type E = { id: string; kind: string; name: string; aliases: string[]; descriptio
 type Full = E & { images: Pic[]; appearances: { id: string; no: number; title: string }[]; inbound: { from: string; name: string; label: string }[]; history: { id: string; version: number; note: string; at: number; snapshot: E }[] };
 const blank = (kind: string): E => ({ id: "", kind, name: "", aliases: [], description: "", appearance: "", pinned: kind === "rule", storyOrder: null, storyDate: null, reveal: null, version: 0, facts: [], looks: [], relations: [] });
 
+/** 설정집 탭. 주소의 끝이 탭 이름이고, 설정 하나를 볼 때는 그 종류의 탭이 켜진다. */
+const TABS = [["all", "전체", ""], ["rules", "규칙", "rule"], ["character", "인물", "character"], ["place", "장소", "place"], ["item", "사물", "item"], ["faction", "세력", "faction"], ["term", "용어", "term"], ["time", "연표", "event"]] as const;
+type Tab = (typeof TABS)[number][0];
+const tabOf = (kind?: string): Tab => TABS.find((t) => t[2] === kind)?.[0] ?? "all";
+const useTab = () => { const s = useSpace(), id = s.id ?? "all", here = TABS.find((t) => t[0] === id); return { id, here, tab: here?.[0] ?? tabOf(s.names.find((n) => n.id === id)?.kind) }; };
 export function BibleList() {
-  const s = useSpace(), [q, setQ] = useState(""), list = s.names.filter((n) => !q || [n.name, ...n.aliases].some((x) => x.includes(q.normalize("NFC")))), item = (id: string, t: string, k?: string) => <li key={id}><button aria-current={(s.id ?? "rules") === id ? "page" : undefined} onClick={() => s.go(`bible/${id}`)}>{k && <KindIcon k={k} />}{t}</button></li>;
-  return <><input type="search" aria-label="설정 이름으로 거르기" placeholder="이름으로 거르기" value={q} onChange={(e) => setQ(e.target.value)} /><h2>작품 전체</h2><ul>{item("rules", "세계 규칙", "rule")}{item("time", "연표", "event")}</ul>
-    {KINDS.filter(([k]) => k !== "rule" && k !== "event").map(([k, t]) => { const l = list.filter((n) => n.kind === k); return l.length ? <div key={k}><h2><KindIcon k={k} />{t}</h2><ul>{l.map((n) => item(n.id, n.name))}</ul></div> : null; })}<div className="row pad"><button className="btn" onClick={() => s.go("bible/new")}><PlusIcon />설정 추가</button></div></>;
+  const s = useSpace(), [q, setQ] = useState(""), list = s.names.filter((n) => !q || [n.name, ...n.aliases].some((x) => x.includes(q.normalize("NFC"))));
+  return <><input type="search" aria-label="설정 이름으로 거르기" placeholder="이름으로 거르기" value={q} onChange={(e) => setQ(e.target.value)} />
+    {KINDS.map(([k, t]) => { const l = list.filter((n) => n.kind === k); return l.length ? <div key={k}><h2><KindIcon k={k} />{t}</h2><ul>{l.map((n) => <li key={n.id}><button aria-current={s.id === n.id ? "page" : undefined} onClick={() => s.go(`bible/${n.id}`)}>{n.name}</button></li>)}</ul></div> : null; })}{!list.length && <p className="muted pad">{q ? "맞는 설정이 없습니다." : "아직 설정이 없습니다."}</p>}</>;
 }
 export function Bible() {
-  const s = useSpace(), id = s.id ?? "rules", kind = typeof location === "undefined" ? "character" : new URLSearchParams(location.search).get("kind") ?? "character";
-  return <div className="scroll"><div className="doc">{id === "rules" ? <Rules /> : id === "time" ? <Timeline /> : id === "new" ? <Edit e={blank(KIND[kind] ? kind : "character")} done={(x) => s.go(`bible/${x}`)} close={() => history.back()} /> : <One id={id} />}</div></div>;
+  const s = useSpace(), { id, here, tab } = useTab(), [q, setQ] = useState("");
+  return <><Tabs id="bibletab" label="설정집 분류" cur={tab} pick={(k) => s.go(`bible/${k}`)} panel={() => "bible-pane"} items={TABS.map(([k, t, kind]) => [k, t, kind ? <KindIcon k={kind} /> : <LayoutGridIcon />] as const)} />
+    <div className="scroll" key={id} id="bible-pane" role="tabpanel" aria-labelledby={`bibletab-${tab}`}><div className="doc">{here ? <Items kind={here[2]} name={here[1]} q={q} setQ={setQ} /> : <One id={id} />}</div></div></>;
+}
+/** 추가 버튼과 팝업. 종류는 지금 탭이 정하고, 전체 탭(kind가 빈 글)에서만 묻는다. */
+function Add({ kind, label }: { kind: string; label: string }) {
+  const [open, setOpen] = useState(false), typed = useRef(false), close = () => { if (!typed.current || confirm("쓰던 내용을 버릴까요?")) setOpen(false); };
+  return <><button className="btn main" onClick={() => { typed.current = false; setOpen(true); }}><PlusIcon />{label}</button>{open && <Dialog title={label} close={close}><div onInput={() => { typed.current = true; }}><Edit e={blank(kind || "character")} ask={!kind} filled={() => { typed.current = true; }} done={() => setOpen(false)} close={close} /></div></Dialog>}</>;
 }
 const useAll = () => { const s = useSpace(), b = useGet<{ entries: E[] }>(`/works/${s.workId}/bible`); useEffect(() => { if (s.tick.bible) void b.load(); }, [s.tick.bible]); return b; };
-function Rules() {
-  const s = useSpace(), b = useAll(), rules = b.data?.entries.filter((e) => e.kind === "rule") ?? [];
-  return <><p className="muted">고정한 규칙은 AI가 글을 쓸 때마다 함께 읽습니다.</p>{!b.data ? <Loading error={b.error} /> : !rules.length ? <p>아직 규칙이 없습니다. 마법의 대가, 신분에 따른 호칭처럼 작품 내내 지켜야 할 것을 적어 두세요.</p> : <section className="panelbox">{rules.map((r) => <div className="check" key={r.id}><input type="checkbox" aria-label={`${r.name} 고정`} checked={r.pinned} onChange={async (ev) => { try { await put(`/works/${s.workId}/bible/${r.id}`, { ...r, pinned: ev.target.checked }); s.changed("bible"); } catch (x) { oops(x); } }} /><span><button className="link" onClick={() => s.go(`bible/${r.id}`)}>{r.name}</button>{r.reveal && <b className="secret"> {s.eps.get(r.reveal)?.no}화에 공개</b>}<br />{r.description}{!!r.facts.length && <ul className="plain">{r.facts.map((f, i) => <li key={i}>예외·변화: {f.body}{f.secret && <b className="secret"> (비밀)</b>}</li>)}</ul>}</span></div>)}</section>}
-    <button className="btn main" onClick={() => s.go("bible/new?kind=rule")}><PlusIcon />규칙 추가</button></>;
+const has = (x: string | null, q: string) => !!x && x.toLowerCase().includes(q);
+const texts = (e: E) => [e.description, e.appearance, e.storyDate, ...e.facts.map((f) => f.body), ...e.looks.map((l) => `${l.name} ${l.detail}`)];
+const match = (e: E, q: string) => !q || [e.name, ...e.aliases, ...texts(e)].some((x) => has(x, q));
+/** 카드에 보일 글. 찾는 말이 설명 앞부분에 없으면 그 말이 있는 곳부터 보여 준다. */
+function Gist({ e, q }: { e: E; q: string }) {
+  const hit = q ? texts(e).find((x) => has(x, q)) : undefined, text = hit ?? e.description; if (!text) return null;
+  const i = hit ? hit.toLowerCase().indexOf(q) : -1, from = i > 40 ? i - 20 : 0;
+  return <span className="gist">{from > 0 && "…"}{i < 0 ? text : <>{text.slice(from, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>}</span>;
 }
-function Timeline() {
-  const s = useSpace(), b = useAll(), all = b.data?.entries ?? [], list = all.filter((e) => e.kind === "event").sort((x, y) => (x.storyOrder ?? 1e15) - (y.storyOrder ?? 1e15));
-  return <><p className="muted">회차 순서가 아니라 소설 속 시간 순서입니다.</p>{!b.data ? <Loading error={b.error} /> : !list.length ? <p>아직 사건이 없습니다. 이야기가 시작되기 전의 일도 적어 두면 AI가 앞뒤를 맞춥니다.</p> : <section className="panelbox"><ol className="time">{list.map((e) => <li key={e.id}><time>{e.storyDate || "때를 정하지 않음"}</time><span><button className="link" onClick={() => s.go(`bible/${e.id}`)}>{e.name}</button><br />{e.description}{!!e.relations.length && <><br /><span className="muted">관련: {e.relations.map((r) => all.find((x) => x.id === r.to)?.name).join(", ")}</span></>}</span><span className="muted">{e.reveal ? `${s.eps.get(e.reveal)?.no}화에 공개` : ""}</span></li>)}</ol></section>}
-    <button className="btn main" onClick={() => s.go("bible/new?kind=event")}><PlusIcon />사건 추가</button></>;
+const NOTE: Record<string, string> = { "": "카드를 누르면 전체 내용을 봅니다.", rule: "고정한 규칙은 AI가 글을 쓸 때마다 함께 읽습니다.", event: "회차 순서가 아니라 소설 속 시간 순서입니다." };
+const NONE: Record<string, string> = { "": "아직 설정이 없습니다.", rule: "아직 규칙이 없습니다. 마법의 대가, 신분에 따른 호칭처럼 작품 내내 지켜야 할 것을 적어 두세요.", event: "아직 사건이 없습니다. 이야기가 시작되기 전의 일도 적어 두면 AI가 앞뒤를 맞춥니다." };
+/** 탭 하나의 목록. 검색어는 탭을 옮겨도 남는다. */
+function Items({ kind, name, q, setQ }: { kind: string; name: string; q: string; setQ: (q: string) => void }) {
+  const s = useSpace(), b = useAll(), all = b.data?.entries ?? [], find = q.normalize("NFC").trim().toLowerCase(), hits = all.filter((e) => match(e, find)), mine = all.filter((e) => !kind || e.kind === kind), list = hits.filter((e) => !kind || e.kind === kind);
+  const order = (k: string) => TABS.findIndex((t) => t[2] === k); if (!kind) list.sort((x, y) => order(x.kind) - order(y.kind));
+  return <><div className="row between"><p className="muted">{NOTE[kind] ?? "원고에 이름이 나오면 AI가 이 내용을 함께 읽습니다."}</p><Add kind={kind} label={kind === "event" ? "사건 추가" : kind ? `${name} 추가` : "설정 추가"} /></div>
+    {!!all.length && <div className="finder"><SearchIcon /><input type="search" aria-label="설정 내용 검색" placeholder={kind ? `${name}에서 검색` : "이름과 내용 검색"} value={q} onChange={(e) => setQ(e.target.value)} /><span className="muted" role="status">{find && `${list.length}개 찾음`}</span></div>}
+    {!b.data ? <Loading error={b.error} /> : !list.length ? <p>{!find || !mine.length ? NONE[kind] ?? `아직 등록한 ${name} 설정이 없습니다.` : "맞는 설정이 없습니다."}{!!find && !!hits.length && <> <button className="link" onClick={() => s.go("bible/all")}>전체에서 {hits.length}개 보기</button></>}</p> : kind === "event" ? <Timeline list={list} all={all} q={find} /> : <ul className="cards">{list.map((e) => <Card key={e.id} e={e} q={find} badge={!kind} />)}</ul>}</>;
+}
+function Card({ e, q, badge }: { e: E; q: string; badge: boolean }) {
+  const s = useSpace(), rule = e.kind === "rule", pin = async (pinned: boolean) => { try { await put(`/works/${s.workId}/bible/${e.id}`, { ...e, pinned }); s.changed("bible"); } catch (x) { oops(x); } };
+  return <li className={rule ? "pinnable" : undefined}><button onClick={() => s.go(`bible/${e.id}`)}><b>{e.name}</b><Gist e={e} q={q} /><small>{badge && <span><KindIcon k={e.kind} />{KIND[e.kind]}</span>}{e.storyDate && <span>{e.storyDate}</span>}{!!e.aliases.length && <span>{e.aliases.join(", ")}</span>}{rule && !!e.facts.length && <span>예외·변화 {e.facts.length}개</span>}{!rule && e.pinned && <span>고정됨</span>}{e.reveal && <b className="secret">{s.eps.get(e.reveal)?.no}화 전에는 비밀</b>}</small></button>
+    {rule && <label><input type="checkbox" aria-label={`${e.name} 고정`} checked={e.pinned} onChange={(x) => void pin(x.target.checked)} />고정</label>}</li>;
+}
+function Timeline({ list, all, q }: { list: E[]; all: E[]; q: string }) {
+  const s = useSpace(), sorted = [...list].sort((x, y) => (x.storyOrder ?? 1e15) - (y.storyOrder ?? 1e15));
+  return <section className="panelbox"><ol className="time">{sorted.map((e) => <li key={e.id}><time>{e.storyDate || "때를 정하지 않음"}</time><span><button className="link" onClick={() => s.go(`bible/${e.id}`)}>{e.name}</button><br /><Gist e={e} q={q} />{!!e.relations.length && <span className="muted">관련: {e.relations.map((r) => all.find((x) => x.id === r.to)?.name).join(", ")}</span>}</span><span className="muted">{e.reveal ? `${s.eps.get(e.reveal)?.no}화에 공개` : ""}</span></li>)}</ol></section>;
 }
 const range = (s: ReturnType<typeof useSpace>, r: Span) => { const n = (x: string | null) => (x ? s.eps.get(x)?.no : undefined), a = n(r.from), z = n(r.until); return a && z ? `${a}화부터 ${z}화까지` : a ? `${a}화부터` : z ? `${z}화까지` : "처음부터"; };
 export async function upload(work: string, f: File, target: { kind: string; id: string; role: string }) { const { id } = await api("POST", `/works/${work}/images/upload`, undefined, { file: f }); await post(`/works/${work}/images/${id}/links`, target); return id as string; }
@@ -50,7 +80,7 @@ function One({ id }: { id: string }) {
   const d = e.data, visual = !["rule", "event", "term"].includes(d.kind), name = (x: string) => s.names.find((n) => n.id === x)?.name ?? "지운 항목";
   if (edit) return <Edit e={d} close={() => setEdit(false)} done={async (_, eps) => { setEdit(false); setAgain(eps); await e.load(); }} />;
   return <><h2 className="big"><span className="tile" data-sec="bible" aria-hidden><KindIcon k={d.kind} /></span>{d.name}</h2><p className="muted">{KIND[d.kind]}{!!d.aliases.length && `. ${d.aliases.map((a) => `‘${a}’`).join(", ")}로도 부름`}{d.appearances.length ? `. ${d.appearances.length}개 회차에 등장` : ". 아직 원고에 나오지 않음"}{d.pinned && ". 고정됨"}{d.storyDate && `. ${d.storyDate}`}{d.reveal && <b className="secret">. {s.eps.get(d.reveal)?.no}화 전에는 비밀</b>}</p>
-    <div className="row"><button className="btn main" onClick={() => setEdit(true)}><PencilIcon />고치기</button>{visual && <button className="btn" onClick={() => s.go(`image?add=${d.id}`)}><BrushIcon />이 기준으로 그리기</button>}<Act className="btn bad" run={async () => { if (!confirm(`‘${d.name}’을 지울까요? 사실, 관계, 바꾼 기록도 함께 지워집니다.`)) return; await del(`/works/${s.workId}/bible/${id}`); s.changed("bible"); s.go("bible"); }}><Trash2Icon />지우기</Act></div>
+    <div className="row"><button className="btn main" onClick={() => setEdit(true)}><PencilIcon />고치기</button>{visual && <button className="btn" onClick={() => s.go(`image?add=${d.id}`)}><BrushIcon />이 기준으로 그리기</button>}<Act className="btn bad" run={async () => { if (!confirm(`‘${d.name}’을 지울까요? 사실, 관계, 바꾼 기록도 함께 지워집니다.`)) return; await del(`/works/${s.workId}/bible/${id}`); s.changed("bible"); s.go(`bible/${tabOf(d.kind)}`); }}><Trash2Icon />지우기</Act></div>
     {again && <section className="warn" role="status"><h3>{again.length ? `다시 볼 회차 ${again.length}개` : "이 설정이 나온 회차는 없습니다"}</h3>{!!again.length && <><p>설정을 바꿨습니다. 원고는 자동으로 고치지 않습니다. 이 설정이 나온 회차를 확인하세요.</p><ul className="plain">{again.map((x) => <li key={x.id}><button className="link" onClick={() => s.go(`write/${x.id}`)}>{epName(x)}</button> <button className="link" onClick={() => { s.go(`write/${x.id}`); s.panel("chk"); }}>점검하기</button></li>)}</ul></>}</section>}
     <section className="panelbox"><h3><AlignLeftIcon />설명</h3><p className="pre">{d.description || <span className="muted">없음</span>}</p></section>
     {visual && <section className="panelbox"><h3><UserRoundIcon />변하지 않는 외형</h3><p>{d.appearance || <span className="muted">아직 없습니다. 모든 그림에 그대로 들어가는 특징을 적으세요.</span>}</p><Pics list={d.images} name={d.name} target={{ kind: "bible", id: d.id }} load={e.load} /></section>}
@@ -60,12 +90,25 @@ function One({ id }: { id: string }) {
     {!!d.appearances.length && <section className="panelbox"><h3><BookOpenIcon />등장한 회차</h3><p className="row">{d.appearances.map((a) => <button key={a.id} className="link" onClick={() => s.go(`write/${a.id}`)}>{a.no}화</button>)}</p></section>}
     <section className="panelbox"><h3><HistoryIcon />바꾼 기록</h3>{d.history.map((h) => <details key={h.id}><summary>{when(h.at)} 전의 내용{h.note && `. ${h.note}`}</summary><p className="pre">{h.snapshot.name}. {h.snapshot.description}</p>{h.snapshot.appearance && <p>외형: {h.snapshot.appearance}</p>}<ul className="plain">{h.snapshot.facts.map((f, i) => <li key={i}>{range(s, f)}: {f.body}</li>)}</ul><Act run={async () => { const eps = new Set(s.eps.keys()), ok = (x: string | null) => (x && eps.has(x) ? x : null), r = await put(`/works/${s.workId}/bible/${id}`, { ...h.snapshot, reveal: ok(h.snapshot.reveal), facts: h.snapshot.facts.map((f) => ({ ...f, from: ok(f.from), until: ok(f.until) })), looks: h.snapshot.looks.map((f) => ({ ...f, from: ok(f.from), until: ok(f.until) })), relations: h.snapshot.relations.filter((x) => s.names.some((n) => n.id === x.to)), version: d.version, note: "이전 내용으로 되돌림" }); setAgain(r.episodes); s.changed("bible"); await e.load(); toast("되돌렸습니다."); }}><Undo2Icon />이 내용으로 되돌리기</Act></details>)}{!d.history.length && <p className="muted">아직 바꾼 적이 없습니다.</p>}</section></>;
 }
-function Edit({ e, done, close }: { e: E; done: (id: string, again?: Full["appearances"]) => void; close: () => void }) {
-  const s = useSpace(), [v, set] = useState<E>(e), [names, setNames] = useState(e.aliases.join(", ")), [note, setNote] = useState(""), up = (x: Partial<E>) => set({ ...v, ...x }), at = <T,>(l: T[], i: number, x: Partial<T>) => l.map((y, j) => (j === i ? { ...y, ...x } : y)), visual = !["rule", "event", "term"].includes(v.kind);
+/** 적은 요청으로 AI가 빈 양식을 채운다. 저장은 작가가 한다. */
+function Fill({ kind, draft, fill }: { kind: string; draft: string; fill: (r: Filled) => void }) {
+  const s = useSpace(), [t, setT] = useState(""), [run, setRun] = useState<string>(), [busy, setBusy] = useState(false), going = useRef<string>(undefined), c = useCost(s.workId, { task: "entry", kind, instruction: pad(t), draft: pad(draft) });
+  // 결과를 받기 전에 팝업을 닫으면 쓸 곳이 없으니 멈춘다.
+  useEffect(() => () => { if (going.current) void post(`/works/${s.workId}/runs/${going.current}/cancel`).catch(() => {}); }, []);
+  const start = async () => { if (busy) return; setBusy(true); setRun(undefined); try { const { runId } = await post(`/works/${s.workId}/ai`, { task: "entry", kind, instruction: t, draft }); going.current = runId; setRun(runId); } catch (x) { setBusy(false); oops(x); } };
+  return <section className="aifill" aria-label="AI로 초안 쓰기"><Field label="AI에게 맡기기(선택)" hint="작품 줄거리와 이미 있는 설정을 참고해 아래 칸을 채웁니다. 고친 뒤 저장하세요."><input value={t} maxLength={4000} placeholder={HINT[kind]} onChange={(x) => setT(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter" && !x.nativeEvent.isComposing) { x.preventDefault(); void start(); } }} /></Field>
+    <div><button type="button" className="btn" disabled={busy || c?.error !== undefined} onClick={start}><SparklesIcon />AI로 채우기 <Most c={c} /></button></div>{c?.error && <p className="secret">{c.error}</p>}
+    {run && <RunLive key={run} work={s.workId} id={run} quiet done={(r) => { going.current = undefined; setBusy(false); if (r.status === "succeeded") fill(r.result); }} />}</section>;
+}
+type Filled = { name?: string; aliases?: string[]; description?: string; appearance?: string; story_date?: string };
+const HINT: Record<string, string> = { character: "예: 주인공을 돕지만 속을 알 수 없는 늙은 문지기", place: "예: 밤에만 문을 여는 지하 서고", item: "예: 쓴 글이 사라지는 펜", faction: "예: 황실을 감시하는 비밀 조직", term: "예: 이름을 지우는 의식을 부르는 말", event: "예: 전쟁의 원인이 된 기근", rule: "예: 마법을 쓸 때 치르는 대가" };
+function Edit({ e, done, close, filled, ask }: { e: E; ask?: boolean; filled?: () => void; done: (id: string, again?: Full["appearances"]) => void; close: () => void }) {
+  const s = useSpace(), [v, set] = useState<E>(e), [names, setNames] = useState(e.aliases.join(", ")), [note, setNote] = useState(""), [old, setOld] = useState<{ v: E; names: string }>(), up = (x: Partial<E>) => set({ ...v, ...x }), at = <T,>(l: T[], i: number, x: Partial<T>) => l.map((y, j) => (j === i ? { ...y, ...x } : y)), visual = !["rule", "event", "term"].includes(v.kind);
   const spans = <T extends Span>(x: T, i: number, f: (i: number, p: Span) => void, label: string) => <><Field label="시작"><EpSelect aria-label={`${label} 시작`} work={s.work} value={x.from} set={(y) => f(i, { from: y, until: x.until })} none="처음부터" /></Field><Field label="끝"><EpSelect aria-label={`${label} 끝`} work={s.work} value={x.until} set={(y) => f(i, { from: x.from, until: y })} none="계속" /></Field></>;
   const save = async () => { const b = { ...v, aliases: names.split(",").map((x) => x.trim()).filter(Boolean), facts: v.facts.filter((f) => f.body.trim()), looks: v.looks.filter((l) => l.name.trim()), relations: v.relations.filter((r) => r.to) }; const r = e.id ? await put(`/works/${s.workId}/bible/${e.id}`, { ...b, version: e.version, note }) : await post(`/works/${s.workId}/bible`, b); s.changed("bible"); done(e.id || r.id, r.episodes); toast("설정을 저장했습니다."); };
-  return <form className="stack" onSubmit={(x) => { x.preventDefault(); save().catch(oops); }}><h2 className="big">{e.id ? `${e.name} 고치기` : "설정 추가"}</h2>
-    <section className="panelbox form"><Field label="종류"><select value={v.kind} onChange={(x) => up({ kind: x.target.value })}>{KINDS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field><Field label="이름"><input value={v.name} onChange={(x) => up({ name: x.target.value })} required maxLength={200} autoFocus /></Field><Field label="다른 이름" hint="쉼표로 나눕니다. 원고에서 이 이름들도 찾습니다." full><input value={names} onChange={(x) => setNames(x.target.value)} /></Field><Field label="설명" full><textarea rows={5} value={v.description} onChange={(x) => up({ description: x.target.value })} maxLength={20000} /></Field>
+  const fill = (r: Filled) => { setOld({ v, names }); filled?.(); setNames(r.aliases?.join(", ") || names); up({ name: v.name.trim() || r.name || "", description: r.description || v.description, ...(visual && r.appearance ? { appearance: r.appearance } : {}), ...(v.kind === "event" && r.story_date ? { storyDate: r.story_date } : {}) }); };
+  return <form className="stack" onSubmit={(x) => { x.preventDefault(); save().catch(oops); }}>{ask && <Field label="종류"><select value={v.kind} onChange={(x) => up({ kind: x.target.value, pinned: x.target.value === "rule" })}>{KINDS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>}{!e.id && <Fill kind={v.kind} draft={[v.name && `이름: ${v.name}`, v.description, v.appearance && `외형: ${v.appearance}`].filter(Boolean).join("\n")} fill={fill} />}{old && <p role="status">AI가 쓴 초안으로 채웠습니다. 아직 저장하지 않았습니다. <button type="button" className="link" onClick={() => { set(old.v); setNames(old.names); setOld(undefined); }}>채우기 전으로</button></p>}{e.id && <h2 className="big">{e.name} 고치기</h2>}
+    <section className="panelbox form"><Field label="이름" full={!e.id}><input value={v.name} onChange={(x) => up({ name: x.target.value })} required maxLength={200} autoFocus /></Field>{e.id && <Field label="종류"><select value={v.kind} onChange={(x) => up({ kind: x.target.value })}>{KINDS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>}<Field label="다른 이름" hint="쉼표로 나눕니다. 원고에서 이 이름들도 찾습니다." full><input value={names} onChange={(x) => setNames(x.target.value)} /></Field><Field label="설명" full><textarea rows={5} value={v.description} onChange={(x) => up({ description: x.target.value })} maxLength={20000} /></Field>
       {visual && <Field label="변하지 않는 외형" hint="모든 그림에 적은 그대로 들어갑니다." full><textarea rows={2} value={v.appearance} onChange={(x) => up({ appearance: x.target.value })} maxLength={4000} /></Field>}
       {v.kind === "event" && <><Field label="작중 시각" hint="예: 제국력 307년 겨울"><input value={v.storyDate ?? ""} onChange={(x) => up({ storyDate: x.target.value || null })} maxLength={200} /></Field><Field label="순서 숫자" hint="작을수록 먼저 일어난 일입니다. 예: 307"><input type="number" step="any" value={v.storyOrder ?? ""} onChange={(x) => up({ storyOrder: x.target.value === "" ? null : Number(x.target.value) })} /></Field></>}
       <Field label="독자에게 공개하는 회차"><EpSelect work={s.work} value={v.reveal} set={(x) => up({ reveal: x })} none="비밀 아님" /></Field><label className="check"><input type="checkbox" checked={v.pinned} onChange={(x) => up({ pinned: x.target.checked })} /><span>고정: AI가 글을 쓸 때마다 읽음</span></label></section>

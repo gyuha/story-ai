@@ -34,6 +34,16 @@ test("F-AI-3 만드는 동안 원문이 바뀌면 자동으로 넣지 않고 자
   const at = (await text()).indexOf(L2); await a.post(`${W}/proposals/${id3}`, { accept: true, version: now, place: { from: at, to: at + L2.length } }); assert.ok((await text()).startsWith(`새 첫 문장.\n${L1}\n창밖에`)); assert.equal((await text()).split("\n").length, 4);
 });
 test("F-AI-4 서로 다른 방향의 후보를 여러 개 낸다", async () => { const r = await run({ task: "ideas", episodeId: w.episodeId, kind: "전개" }); assert.ok(r.result.ideas.length >= 3); assert.equal(new Set(r.result.ideas.map((i: any) => i.title)).size, r.result.ideas.length); const s = await run({ task: "start", instruction: "이름을 지우는 필경사" }); assert.ok(s.result.premises.length === 3 && s.result.characters.length); });
+test("F-AI-4 설정 초안은 이미 있는 이름과 적은 내용을 참고하고, 저장하지 않는다", async () => {
+  await a.post(`${W}/bible`, { kind: "place", name: "지하 서고", description: "밤에만 열린다" }); const n = (await a.get(`${W}/bible`)).entries.length; fakeScript.calls.length = 0; const r = await run({ task: "entry", kind: "character", instruction: "지하 서고의 문지기", draft: "이름: 오토" }), sent = JSON.stringify(fakeScript.calls[0].parts);
+  for (const t of [/새 인물 설정 하나/, /밤에만 열린다/, /이미 있는 이름/, /이름: 오토/]) assert.match(sent, t); assert.equal(r.result.name, "베르트"); assert.equal(r.proposals.length, 0); assert.equal((await a.get(`${W}/bible`)).entries.length, n); await a.post(`${W}/ai`, { task: "entry", kind: "dragon" }, 400);
+});
+test("F-AI-4 설정 초안은 그 종류에 있는 칸만 묻고, 설명이 비면 성공으로 보지 않는다", async () => {
+  const fields = async (kind: string) => { fakeScript.calls.length = 0; await run({ task: "entry", kind }); return Object.keys((fakeScript.calls[0].schema!.schema as { properties: object }).properties); };
+  assert.deepEqual(await fields("rule"), ["name", "description", "aliases"]); assert.ok((await fields("character")).includes("appearance")); assert.ok((await fields("event")).includes("story_date"));
+  fakeScript.run = () => ({ json: { name: "마법을 쓰는 대가", description: " ", aliases: [] } });
+  try { const { runId } = await a.post(`${W}/ai`, { task: "entry", kind: "rule" }); await work(); const r = await a.get(`${W}/runs/${runId}`); assert.equal(r.status, "failed"); assert.match(r.message, /다시 시도/); } finally { fakeScript.run = undefined; }
+});
 test("F-AI-5 대화가 작품을 찾아 읽고 근거를 표시하며, 바꾸는 일은 제안으로만 한다", async () => {
   const v = await put(L1, L2, L3), { id } = await a.post(`${W}/chats`); await run({ task: "chat", chatId: id, text: "이 문장을 바꿔 줘", episodeId: w.episodeId, selection: L2 });
   const m = await a.get(`${W}/chats/${id}`); assert.deepEqual(m.map((x: any) => x.role), ["user", "assistant"]); assert.ok(m[1].run.refs.some((r: any) => r.kind === "episode")); assert.equal(m[1].proposals.length, 1); assert.equal((await ep()).version, v);
