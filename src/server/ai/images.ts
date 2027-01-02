@@ -10,7 +10,7 @@ import { at, entries, KIND_NAME, type EntryAt } from "../bible.ts";
 import { episode, order } from "../manuscript.ts";
 import { matcher } from "../../shared/mentions.ts";
 import type { Item } from "./context.ts";
-import { worst, worstImage } from "./catalog.ts";
+import { ref, worst, worstImage, type ProviderName } from "./catalog.ts";
 import { TASKS } from "./prompts.ts";
 import { choose, type Prepared, type Run, type RunInput } from "./tasks.ts";
 import { inputBound } from "./types.ts";
@@ -64,11 +64,11 @@ export const imageSchema = z.object({
   /** 이름으로 찾은 대상에 더하거나 뺄 설정 */
   add: z.array(z.string()).max(20).default([]), skip: z.array(z.string()).max(50).default([]), looks: z.record(z.string(), z.string()).default({}),
   styleId: z.string().nullable().optional(), ratio: z.enum(RATIOS).default("2:3"), large: z.boolean().default(false),
-  parentId: z.string().nullable().default(null), fix: txt(2000).default(""), target: z.object({ kind: z.enum(["work", "episode", "bible", "note", "look", "style"]), id: z.string() }).nullable().default(null), model: z.string().max(100).optional(),
+  parentId: z.string().nullable().default(null), fix: txt(2000).default(""), target: z.object({ kind: z.enum(["work", "episode", "bible", "note", "look", "style"]), id: z.string() }).nullable().default(null), model: z.string().max(200).optional(),
 });
 export type ImageRequest = z.output<typeof imageSchema>;
 const WHAT = { cover: "웹소설 표지 그림. 제목이 놓일 위쪽을 비워 둔다.", illustration: "소설 삽화", entry: "설정 자료 그림. 단순한 배경에서 대상의 외형이 분명히 보이게 한다.", note: "소설 자료 그림", map: "지도풍 자료 그림" };
-const MAX_REFS = { google: 14, openai: 10, openrouter: 10, anthropic: 0 };
+const MAX_REFS: Partial<Record<ProviderName, number>> = { google: 14, openai: 10, openrouter: 10 };
 
 /** 요청마다 화풍, 외형, 회차별 모습, 장면을 서버가 같은 순서로 조립한다. 외형은 작가가 쓴 글을 그대로 넣는다. */
 export function compose(work: Work, r: ImageRequest) {
@@ -86,7 +86,7 @@ export function compose(work: Work, r: ImageRequest) {
   });
   const list = styles(work.id), style = r.styleId === null ? undefined : r.styleId ? list.find((s) => s.id === r.styleId) : list.find((s) => s.isDefault); if (r.styleId && !style) throw notFound();
   // 작품의 이미지 모델은 화풍에 고정한다. 모델이 바뀌면 같은 기준을 넣어도 그림이 달라진다.
-  const model = choose("image", work, r.model ?? style?.model), max = MAX_REFS[model.provider];
+  const model = choose("image", work, r.model ?? style?.model), max = MAX_REFS[model.provider] ?? 0;
   // 대상마다 한 장씩 먼저 넣고, 남는 자리에 두 번째 장을 넣는다.
   const wanted: { id: string; purpose: "edit_source" | "character" | "place" | "item" | "style"; label: string; base?: Base }[] = parent ? [{ id: parent.id, purpose: "edit_source", label: "고칠 그림" }] : [];
   for (let i = 0; i < 4; i++) for (const b of bases) if (b.refs[i]) wanted.push({ id: b.refs[i], purpose: b.kind === "character" ? "character" : b.kind === "place" ? "place" : "item", label: `${b.name}${b.lookName ? ` ${b.lookName}` : ""}`, base: b });
@@ -99,7 +99,7 @@ export function compose(work: Work, r: ImageRequest) {
   lines.push("", "그림 안에 글자, 서명, 워터마크를 넣지 않는다.");
   const warnings = [...(omitted.length ? [`모델이 받는 그림 수(${max}장)를 넘어 다음 기준이 빠집니다: ${omitted.join(", ")}`] : []), ...bases.filter((b) => !b.appearance && !b.refs.length).map((b) => `${b.name}에는 외형 기준이 없습니다. 그릴 때마다 모습이 달라질 수 있습니다.`), ...(style ? [] : ["작품 화풍을 정하지 않았습니다. 그림마다 분위기가 달라질 수 있습니다."])];
   const prompt = lines.filter((l, i) => l || (i && lines[i - 1])).join("\n").trim();
-  const recipe: Recipe = { purpose: r.purpose, scene, ...(r.fix ? { fix: r.fix } : {}), episodeId: ep?.id ?? null, style: style ? { id: style.id, version: style.version, name: style.name } : null, bases, ratio: r.ratio, large: r.large, model: model.id };
+  const recipe: Recipe = { purpose: r.purpose, scene, ...(r.fix ? { fix: r.fix } : {}), episodeId: ep?.id ?? null, style: style ? { id: style.id, version: style.version, name: style.name } : null, bases, ratio: r.ratio, large: r.large, model: ref(model) };
   return { model, prompt, scene, bases, style: style ?? null, refs: refs.map(({ base: _, ...x }) => x), omitted, warnings, recipe, reserve: worstImage(model, Buffer.byteLength(prompt), refs.length, r.large), episodeId: ep?.id ?? null };
 }
 export function prepareImage(work: Work, r: ImageRequest): Prepared {

@@ -3,13 +3,14 @@ import type { ResponseInputItem, Response as Res, Tool as OaTool } from "openai/
 import { bytes, inputBound, parseJson, ProviderError, segmentize, tokens, type Call, type Hooks, type ImageCall, type ImageReply, type Provider, type Reply, type Usage } from "../types.ts";
 
 /** 같은 형식을 쓰는 중계 서비스가 바꿔 끼우는 부분 */
-export type Dialect = { body: (c: Call) => object; web: (max: number) => object; usage: (raw: unknown) => Partial<Usage> };
+export type Dialect = { body: (c: Call) => object; web: (max: number) => object; tools?: (list: object[]) => object; usage: (raw: unknown) => Partial<Usage> };
 export function openai(opt: { apiKey: string; baseURL?: string; organization?: null; project?: null }, via?: Dialect): Provider {
   const client = new OpenAI({ ...opt, maxRetries: 1 });
   return {
     async run(c: Call, h: Hooks): Promise<Reply> {
       const added: ResponseInputItem[] = [{ role: "user", content: c.parts.map((p) => "text" in p ? { type: "input_text" as const, text: p.text } : { type: "input_image" as const, image_url: `data:${p.mime};base64,${p.data}`, detail: "auto" as const }) }];
-      const tools: OaTool[] = [...(c.tools ?? []).map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.schema as Record<string, unknown>, strict: true })), ...(c.web ? [(via?.web(c.web) ?? { type: "web_search" }) as OaTool] : [])];
+      const own = (c.tools ?? []).map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.schema as Record<string, unknown>, strict: true }));
+      const tools: OaTool[] = [...(via?.tools && own.length ? [via.tools(own) as OaTool] : own), ...(c.web ? [(via?.web(c.web) ?? { type: "web_search" }) as OaTool] : [])];
       let bound = inputBound(c), text = ""; const segments: Reply["segments"] = [];
       const done = (stop: Reply["stop"]): Reply => ({ stop, text, segments, native: added, json: c.schema ? parseJson(text) : undefined });
       for (let step = 1; ; step++) {

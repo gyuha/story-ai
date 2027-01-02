@@ -3,21 +3,21 @@ import { db, newId } from "../db.ts";
 import { bad, HttpError, nfc, notFound, type User, type Work } from "../http.ts";
 import { entries, entrySchema, foreshadows, KIND_NAME } from "../bible.ts";
 import { episode, order } from "../manuscript.ts";
-import { profile } from "../routes/works.ts";
 import { matcher } from "../../shared/mentions.ts";
 import { build, name, workInfo, type Item } from "./context.ts";
 import { reserve } from "./budget.ts";
-import { model as modelById, pick, ready, worst, type Model } from "./catalog.ts";
-import { CHAT_TOOLS, PROMPT_VERSION, schemaOf, TASKS, type TaskName } from "./prompts.ts";
+import { fits, ready, ref, worst, type Group, type Model, type ServerProvider } from "./catalog.ts";
+import { pickFor, usable } from "./connections.ts";
+import { CHAT_TOOLS, schemaOf, TASKS, versionOf, type TaskName } from "./prompts.ts";
 import { insert, textChange, type Draft } from "./proposals.ts";
 import { inputBound, type Effort, type Reply } from "./types.ts";
 
 export type InPart = { text: string; cache?: boolean } | { asset: string };
 export type RunInput = { effort: Effort; system: string; parts: InPart[]; maxOutput: number; maxSteps: number; web?: number; meta: Record<string, unknown> };
-export type Run = { id: string; user_id: string; work_id: string | null; episode_id: string | null; task: TaskName; provider: string; model: string; prompt_version: string; status: string; input_json: string; context_json: string; output_text: string; result_json: string | null; usage_json: string; reserved_micros: number; cost_micros: number; error_code: string | null; cancel_requested: number; heartbeat_at: number | null; created_at: number; finished_at: number | null };
+export type Run = { id: string; user_id: string; work_id: string | null; episode_id: string | null; task: TaskName; provider: string; model: string; prompt_version: string; status: string; input_json: string; context_json: string; output_text: string; result_json: string | null; usage_json: string; reserved_micros: number; cost_micros: number; error_code: string | null; cancel_requested: number; heartbeat_at: number | null; created_at: number; finished_at: number | null; connection_id: string | null };
 
 const ask = z.string().max(4000).transform(nfc).default(""), ep = z.string(), size = z.number().int().min(100).max(12_000);
-const extra = { model: z.string().max(100).optional() };
+const extra = { model: z.string().max(200).optional() };
 export const taskSchema = z.discriminatedUnion("task", [
   z.object({ task: z.literal("draft"), episodeId: ep, version: z.number().int(), at: z.number().int().min(0), chars: size, instruction: ask, ...extra }),
   z.object({ task: z.literal("continue"), episodeId: ep, version: z.number().int(), at: z.number().int().min(0), chars: size, instruction: ask, ...extra }),
@@ -42,10 +42,11 @@ const MODE = { fix: "문장을 다듬는다. 뜻과 분량은 유지한다.", ex
 const T = (t: string, body: string, attr = "") => `<${t}${attr}>\n${body}\n</${t}>`;
 const CHAT_STEPS = 8;
 
-export function choose(group: Parameters<typeof pick>[0], work: Work, want?: string): Model {
-  const m = want ? modelById(want) : pick(group, profile(work).models);
-  if (!m || (m.kind === "image") !== (group === "image")) throw bad("이 작업에 쓸 수 없는 모델입니다.");
-  if (!ready()[m.provider]) throw new HttpError(409, "provider_not_ready", `${m.name}을 쓰려면 서버에 제공사 키가 있어야 합니다. 소유자에게 알리거나 작품 설정에서 다른 모델을 고르세요.`);
+export function choose(group: Group, work: Work, want?: string): Model {
+  const pool = usable(work.owner_id), m = want ? pool.find((x) => ref(x) === want) : pickFor(group, work, pool);
+  if (!m || !fits(group, m)) throw bad("이 작업에 쓸 수 없거나 꺼 둔 모델입니다.");
+  if (!m.conn && !ready()[m.provider as ServerProvider]) throw new HttpError(409, "provider_not_ready", `${m.name}을 쓸 키가 없습니다. 내 AI에서 본인 키를 연결하거나 다른 모델을 고르세요.`);
+  if (!m.conn && !pool.some((x) => ref(x) === ref(m))) throw new HttpError(409, "model_off", `기본 모델인 ${m.name}을 꺼 두었습니다. 내 AI에서 다시 켜거나 다른 기본 모델을 고르세요.`);
   return m;
 }
 /** 같은 모델로 나눈 구간의 원문. 고치지 않고 순서대로 되돌려 보낸다. */
@@ -114,8 +115,8 @@ export function prepare(work: Work, b: TaskInput): Prepared {
   } else if (b.task === "chat") {
     const c = db().prepare("SELECT id FROM chats WHERE id=? AND work_id=?").get(b.chatId, work.id); if (!c && b.chatId) throw notFound();
     if (db().prepare("SELECT 1 FROM ai_runs r JOIN chat_messages m ON m.run_id=r.id WHERE m.chat_id=? AND r.status IN ('queued','running')").get(b.chatId)) throw new HttpError(409, "busy", "앞 질문에 답하는 중입니다.");
-    const last = db().prepare("SELECT m.segment, r.provider, r.model, r.prompt_version AS v FROM chat_messages m JOIN ai_runs r ON r.id=m.run_id WHERE m.chat_id=? AND m.provider_json IS NOT NULL ORDER BY m.id DESC LIMIT 1").get(b.chatId) as { segment: number; provider: string; model: string; v: string } | undefined;
-    const keep = !!last && last.provider === model.provider && last.model === model.id && last.v === PROMPT_VERSION, segment = last ? last.segment + (keep ? 0 : 1) : 1;
+    const last = db().prepare("SELECT m.segment, r.provider, r.model, r.prompt_version AS v, r.connection_id AS conn FROM chat_messages m JOIN ai_runs r ON r.id=m.run_id WHERE m.chat_id=? AND m.provider_json IS NOT NULL ORDER BY m.id DESC LIMIT 1").get(b.chatId) as { segment: number; provider: string; model: string; v: string; conn: string | null } | undefined;
+    const keep = !!last && last.provider === model.provider && last.model === model.id && last.v === versionOf(model) && last.conn === (model.conn ?? null), segment = last ? last.segment + (keep ? 0 : 1) : 1;
     if (keep) history = chatHistory(b.chatId, segment);
     let text = "";
     if (!keep) {
@@ -135,7 +136,7 @@ export function prepare(work: Work, b: TaskInput): Prepared {
 }
 export function start(user: User, work: Work, p: Prepared): string {
   return db().transaction(() => {
-    const id = reserve(user, { workId: work.id, episodeId: p.episodeId, task: p.task, provider: p.model.provider, model: p.model.id, promptVersion: PROMPT_VERSION, input: p.input, context: p.items, reserve: p.reserve });
+    const id = reserve(user, { workId: work.id, episodeId: p.episodeId, task: p.task, provider: p.model.provider, model: p.model.id, promptVersion: versionOf(p.model), input: p.input, context: p.items, reserve: p.reserve, connection: p.model.conn });
     if (p.task === "chat") { const m = p.input.meta as { chatId: string; segment: number; text: string }, now = Date.now(); db().prepare("INSERT INTO chat_messages(id,chat_id,run_id,segment,role,text,created_at) VALUES(?,?,?,?,'user',?,?)").run(newId(), m.chatId, id, m.segment, m.text, now); db().prepare("UPDATE chats SET updated_at=?, title=CASE WHEN title='' THEN ? ELSE title END WHERE id=?").run(now, m.text.replace(/\s+/g, " ").slice(0, 40), m.chatId); }
     return id;
   }).immediate();

@@ -4,7 +4,7 @@ import { ago, api, del, num, patch, pic, post, usd, when } from "./api.ts";
 import { Act, Dialog, Field, Form, Loading, toast, useGet } from "./parts.tsx";
 import { drafts } from "./saver.ts";
 import { RunLive } from "./run.tsx";
-import { ArchiveIcon, ArchiveRestoreIcon, BookOpenIcon, ChevronLeftIcon, FileUpIcon, GaugeIcon, LightbulbIcon, LogOutIcon, PenLineIcon, SparklesIcon, Trash2Icon, Undo2Icon, UserRoundIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon, BookOpenIcon, ChevronLeftIcon, CpuIcon, FileUpIcon, GaugeIcon, LightbulbIcon, LogOutIcon, PenLineIcon, SparklesIcon, Trash2Icon, Undo2Icon, UserRoundIcon } from "lucide-react";
 
 type Row = { id: string; title: string; archived: boolean; updatedAt: number; cover: string | null; episodes: number; last: { id: string; no: number; title: string; line: string; updatedAt: number } | null };
 export async function logout() {
@@ -18,7 +18,7 @@ export function Home() {
   const live = data?.filter((w) => !w.archived) ?? [], [top, ...rest] = live, old = data?.filter((w) => w.archived) ?? [];
   const line = (w: Row) => <li className="w" key={w.id}><a href={`/w/${w.id}`}><span className="mini" aria-hidden>{w.cover ? <img src={pic(w.id, w.cover, 160)} alt="" /> : <BookOpenIcon />}</span><b>{w.title}</b></a><span>{w.episodes ? `${num(w.episodes)}화까지 씀` : "기획 중"}</span><span>{ago(w.updatedAt)}</span>
     {w.archived ? <Act run={async () => { await patch(`/works/${w.id}`, { archived: false }); await load(); }}><ArchiveRestoreIcon />다시 꺼내기</Act> : <Act run={async () => { await patch(`/works/${w.id}`, { archived: true }); await load(); toast(`‘${w.title}’을 보관했습니다.`); }}><ArchiveIcon />보관</Act>}</li>;
-  return <main className="home"><Top title="내 작품"><a className="btn" href="/trash"><Trash2Icon />휴지통</a><a className="btn" href="/account"><UserRoundIcon />내 계정</a>{me?.role === "owner" && <a className="btn" href="/admin"><GaugeIcon />사용량과 초대</a>}<Act run={logout}><LogOutIcon />로그아웃</Act></Top>
+  return <main className="home"><Top title="내 작품"><a className="btn" href="/trash"><Trash2Icon />휴지통</a><a className="btn" href="/ai"><CpuIcon />내 AI</a><a className="btn" href="/account"><UserRoundIcon />내 계정</a>{me?.role === "owner" && <a className="btn" href="/admin"><GaugeIcon />사용량과 초대</a>}<Act run={logout}><LogOutIcon />로그아웃</Act></Top>
     <div className="wrap">{!data ? <Loading error={error} retry={load} /> : <>
       {top ? <section className="resume" aria-label="최근 작품"><Stars /><span className="cover">{top.cover ? <img src={pic(top.id, top.cover, 400)} alt={`${top.title} 표지`} /> : <span className="nocover" aria-hidden>{top.title}</span>}</span>
         <div className="txt"><h2>{top.title}</h2>{top.last && <p className="muted">{top.last.no}화 {top.last.title === `${top.last.no}화` ? "" : `${top.last.title}, `}{ago(top.last.updatedAt)}까지 씀</p>}{top.last?.line && <blockquote>{top.last.line}</blockquote>}

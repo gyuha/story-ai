@@ -1,0 +1,39 @@
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import * as L from "./lib.ts";
+after(L.close);
+
+test("F-AI-10 내 키를 연결하고, 켠 모델을 기본으로 정해 글을 쓰고, 끄면 목록에서 사라진다", async () => {
+  const a = await L.person("kim"), p = a.p, w = await a.post("/works", { title: "내 AI" }), shot = process.env.SHOTS; await a.put(`/works/${w.id}/episodes/${w.episodeId}`, { version: 1, doc: L.para("칼리안이 펜을 들었다.") });
+  await p.goto(`${L.ORIGIN}/w/${w.id}/settings`); await p.getByRole("link", { name: "내 AI에서 키나 구독 연결하기" }).click(); await p.getByRole("heading", { name: "내 AI", exact: true }).waitFor();
+  await p.getByRole("button", { name: "API 키 입력" }).click(); const d = p.getByRole("dialog"); await d.getByLabel("제공사").selectOption("mistral"); if (shot) await p.screenshot({ path: `${shot}/add.png` }); await d.getByLabel("API 키").fill("bad-key-0123456789"); await d.getByRole("button", { name: "연결", exact: true }).click();
+  await p.getByText("제공사가 키를 거부했습니다").waitFor(); await p.getByRole("button", { name: "키 바꾸기" }).click(); await p.getByLabel("새 키").fill("sk-good-0123456789"); await p.getByRole("button", { name: "바꾸기", exact: true }).click();
+  const box = p.getByRole("region", { name: "내 Mistral" }), sw = box.getByRole("switch", { name: /시험 작가/ }); await sw.waitFor(); await box.getByText("키 …6789").waitFor(); await sw.check(); await box.getByText("켠 모델 1개: 시험 작가").waitFor();
+  await p.getByLabel("글 작업을 한 번에 바꾸기").selectOption({ label: "시험 작가 (내 Mistral)" }); await p.getByText("기본 모델을 저장했습니다").waitFor(); if (shot) await p.screenshot({ path: `${shot}/ai.png`, fullPage: true });
+  const own = (await a.get("/ai")).groups.filter((g: any) => g.own).map((g: any) => g.id); assert.ok(own.includes("write") && !own.includes("research") && !own.includes("image"), "웹 검색과 이미지는 바꾸지 않는다");
+  await p.goto(`${L.ORIGIN}/w/${w.id}/write/${w.episodeId}`); await p.getByRole("button", { name: "커서 뒤로 이어쓰기" }).click().catch(async () => { await p.getByRole("button", { name: /^AI/ }).first().click(); await p.getByRole("button", { name: "커서 뒤로 이어쓰기" }).click(); }); await p.getByRole("button", { name: "수락", exact: true }).waitFor();
+  const r = L.db().prepare("SELECT model, provider, connection_id FROM ai_runs").get() as Record<string, string>; assert.deepEqual([r.model, r.provider, !!r.connection_id], ["test-writer", "mistral", true]);
+  await p.goto(`${L.ORIGIN}/ai`); await sw.uncheck(); await box.getByText("켠 모델이 없습니다").waitFor(); await L.until(async () => !(await a.get(`/works/${w.id}/ai/options`)).models.some((m: any) => m.name.includes("내 Mistral"))); await p.getByRole("switch", { name: /Claude Haiku 5.5/ }).uncheck(); await L.until(async () => !(await a.get(`/works/${w.id}/ai/options`)).models.some((m: any) => m.id === "claude-haiku-5-5"));
+  await p.setViewportSize({ width: 390, height: 844 }); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "좁은 화면에서 옆으로 넘치지 않는다"); if (shot) await p.screenshot({ path: `${shot}/phone.png`, fullPage: true });
+  await box.getByRole("button", { name: "연결 끊기" }).click(); await p.getByText("연결한 제공사가 없습니다").waitFor(); assert.equal(L.db().prepare("SELECT count(*) FROM ai_connections").pluck().get(), 0); assert.deepEqual(L.errors, []); assert.ok(!shot || fs.existsSync(`${shot}/ai.png`));
+});
+test("F-AI-10 ChatGPT 구독으로 로그인해 연결하고, 요금제를 쓴다고 알리고, 연결을 끊는다", async () => {
+  const a = await L.person("plan"), p = a.p, w = await a.post("/works", { title: "구독" }), shot = process.env.SHOTS; await a.put(`/works/${w.id}/episodes/${w.episodeId}`, { version: 1, doc: L.para("칼리안이 펜을 들었다.") });
+  await p.goto(`${L.ORIGIN}/ai`); const go = p.getByRole("button", { name: "ChatGPT로 계속하기" }); await go.waitFor(); await L.until(async () => (await a.get("/ai")).sealed); await p.reload(); const hops: string[] = []; p.on("request", (r) => { if (r.isNavigationRequest()) hops.push(new URL(r.url()).hostname + new URL(r.url()).pathname); }); await go.click();
+  const hi = p.getByRole("dialog", { name: "ChatGPT 요금제를 사용합니다" }); await hi.waitFor(); if (shot) await p.screenshot({ path: `${shot}/plan-hello.png` }); await hi.getByRole("button", { name: "확인" }).click(); assert.ok(hops.includes("127.0.0.1/ai/connected") && hops.includes("localhost/ai/connected"), hops.join(" ")); assert.equal(new URL(p.url()).search, "");
+  const box = p.getByRole("region", { name: "내 ChatGPT" }); await box.getByText("writer@example.com").waitFor(); await box.getByText("켠 모델 2개").waitFor(); await p.getByLabel("글 작업을 한 번에 바꾸기").selectOption({ label: "시험 작가 (내 ChatGPT)" }); await p.getByText("기본 모델을 저장했습니다").waitFor(); if (shot) await p.screenshot({ path: `${shot}/plan.png`, fullPage: true });
+  await p.goto(`${L.ORIGIN}/w/${w.id}/write/${w.episodeId}`); await p.getByRole("button", { name: "커서 뒤로 이어쓰기" }).click().catch(async () => { await p.getByRole("button", { name: /^AI/ }).first().click(); await p.getByRole("button", { name: "커서 뒤로 이어쓰기" }).click(); }); await p.getByRole("button", { name: "수락", exact: true }).waitFor(); await p.getByText("ChatGPT 요금제 사용 중").first().waitFor(); if (shot) await p.screenshot({ path: `${shot}/plan-write.png` });
+  await p.goto(`${L.ORIGIN}/ai`); await box.getByRole("button", { name: "다시 로그인" }).click(); await p.waitForURL(`${L.ORIGIN}/ai`); await box.getByText("연결됨").waitFor(); assert.equal(await hi.count(), 0, "다시 로그인할 때는 안내를 또 띄우지 않는다");
+  await box.getByRole("button", { name: "연결 끊기" }).click(); await p.getByText("연결한 제공사가 없습니다").waitFor(); await L.until(async () => L.db().prepare("SELECT count(*) FROM ai_connections WHERE provider='chatgpt'").pluck().get() === 0);
+  await p.goto(`${L.ORIGIN}/ai/connected?error=access_denied&state=x`); await p.getByRole("alert").getByText("다시 시작하세요").waitFor(); assert.deepEqual(L.errors.filter((e: string) => !e.includes("400")), []);
+});
+test("F-AI-10 소유자는 서버의 Claude Code를 연결해 글을 쓰고, 다른 사람에게는 보이지 않는다", async () => {
+  const b = await L.person("guest"); await b.p.goto(`${L.ORIGIN}/ai`); await b.p.getByRole("heading", { name: "내 구독" }).waitFor(); assert.equal(await b.p.getByText("이 서버의 Claude Code").count(), 0);
+  const a = await L.person("boss"), p = a.p, shot = process.env.SHOTS; L.db().prepare("UPDATE users SET role='owner' WHERE email LIKE 'boss@%'").run(); const w = await a.post("/works", { title: "클로드" }); await a.put(`/works/${w.id}/episodes/${w.episodeId}`, { version: 1, doc: L.para("칼리안이 펜을 들었다.") });
+  await p.goto(`${L.ORIGIN}/ai`); await p.getByRole("button", { name: "Claude Code 연결" }).click(); const box = p.getByRole("region", { name: "Claude Code" }); await box.getByText("writer@example.com (max)").waitFor(); await box.getByText("켠 모델 3개").waitFor(); assert.equal(await p.getByRole("button", { name: "Claude Code 연결" }).count(), 0); assert.equal(await box.getByRole("button", { name: "키 바꾸기" }).count(), 0);
+  await p.getByLabel("글 작업을 한 번에 바꾸기").selectOption({ label: "Claude Opus 5.6 (Claude Code)" }); await p.getByText("기본 모델을 저장했습니다").waitFor(); if (shot) await p.screenshot({ path: `${shot}/claude.png`, fullPage: true });
+  const own = (await a.get("/ai")).groups.filter((g: any) => g.own).map((g: any) => g.id); assert.ok(own.includes("write") && !own.includes("chat") && !own.includes("research"));
+  await p.goto(`${L.ORIGIN}/w/${w.id}/write/${w.episodeId}`); await p.getByRole("button", { name: "커서 뒤로 이어쓰기" }).click().catch(async () => { await p.getByRole("button", { name: /^AI/ }).first().click(); await p.getByRole("button", { name: "커서 뒤로 이어쓰기" }).click(); }); await p.getByRole("button", { name: "수락", exact: true }).waitFor(); if (shot) await p.screenshot({ path: `${shot}/claude-write.png` });
+  assert.equal(L.db().prepare("SELECT provider FROM ai_runs ORDER BY created_at DESC LIMIT 1").pluck().get(), "claude-code"); await p.goto(`${L.ORIGIN}/ai`); await box.getByRole("button", { name: "연결 끊기" }).click(); await p.getByText("연결한 제공사가 없습니다").waitFor();
+});

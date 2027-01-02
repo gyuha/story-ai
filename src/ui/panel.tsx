@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { del, get, patch, post, usd } from "./api.ts";
+import { del, get, patch, post } from "./api.ts";
 import { Act, epName, Loading, oops, toast, useGet, useStored } from "./parts.tsx";
 import { Basis, live, RunLive, pad, useCost, type Item, type P, type Run } from "./run.tsx";
-import { costLine, Proposal } from "./proposal.tsx";
+import { costLine, most, Proposal } from "./proposal.tsx";
 import { useSpace } from "./ctx.ts";
 import { docText } from "../shared/doc.ts";
 import { BookOpenIcon, CheckIcon, ClipboardListIcon, EyeIcon, LibraryIcon, LightbulbIcon, Maximize2Icon, MessageCircleIcon, Minimize2Icon, RefreshCwIcon, ScaleIcon, SendHorizontalIcon, ShieldCheckIcon, SparklesIcon, StickyNoteIcon, Trash2Icon, WandSparklesIcon } from "lucide-react";
@@ -40,7 +40,7 @@ function Talk({ mine }: { mine: string[] }) {
     <div ref={end} /></div>
     <form className="say" onSubmit={(ev) => { ev.preventDefault(); send(text).catch(oops); }}>{s.ask?.selection && <p className="sel"><span>고른 문장: {s.ask.selection.slice(0, 80)}{s.ask.selection.length > 80 && "…"}</span><button type="button" className="link" onClick={() => s.setAsk(null)}>빼기</button></p>}
       <textarea ref={box} rows={2} aria-label="AI에게 요청" placeholder={e ? `${epName(e)}을 보며 묻기` : "작품에 대해 묻기"} value={text} maxLength={20000} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) { ev.preventDefault(); send(text).catch(oops); } }} /><button className="btn main" disabled={busy}><SendHorizontalIcon />보내기</button>
-      {opt && <select className="model" aria-label="대화에 쓸 모델" value={model || group?.model} onChange={(ev) => setModel(ev.target.value)}>{opt.models.filter((m: any) => m.kind === "text").map((m: any) => <option key={m.id} value={m.id} disabled={!m.ready}>{m.name}{m.ready ? "" : " (키 없음)"}</option>)}</select>}{cost && <p className="muted">{cost.error ?? `비용은 최대 ${usd(cost.reserve)}이고 보통 그보다 적습니다.`}</p>}</form></>;
+      {opt && <select className="model" aria-label="대화에 쓸 모델" value={model || group?.model} onChange={(ev) => setModel(ev.target.value)}>{opt.models.filter((m: any) => m.groups.includes("chat")).map((m: any) => <option key={m.id} value={m.id} disabled={!m.ready}>{m.name}{m.ready ? "" : " (키 없음)"}</option>)}</select>}{cost && <p className="muted">{cost.error ?? most(cost.reserve, cost.provider)}</p>}</form></>;
 }
 
 /** 원고에 대한 요청과 아직 고르지 않은 제안. 새로고침해도 서버에서 다시 찾는다. */

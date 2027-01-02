@@ -97,6 +97,7 @@ body:has(.keep:not([hidden])) .toast{top:144px;bottom:auto}
 .w a{display:flex;align-items:center;gap:14px;min-width:0;text-decoration:none}.mini{display:grid;place-content:center;flex:none;width:36px;height:50px;border-radius:var(--r-sm);overflow:hidden;background:var(--purple);color:var(--purple-deep);font-size:16px}.w:nth-child(3n+2) .mini{background:#b9daf7;color:#0d2350}.w:nth-child(3n) .mini{background:#a9d8d6;color:#0d3f3d}.mini img{width:36px;height:50px;object-fit:cover}.w a:hover{text-decoration:underline;text-underline-offset:4px}.w b{font-size:20px;font-weight:600;line-height:1.4;letter-spacing:-.006em}
 .start{margin-top:48px}.start h2{margin-bottom:12px}.starts{gap:12px}.starts .btn{gap:12px;padding:14px 22px 14px 14px;border-radius:var(--r-lg);box-shadow:var(--lift)}.starts .tile{width:36px;height:36px;border-radius:10px;font-size:18px}
 .chapters,.pickrow{max-height:50vh;overflow:auto}
+.models{max-height:408px;overflow:auto;border-block:1px solid var(--line)}.models .check{flex:1}
 
 /* 작업 공간 */
 .space{font-size:15px;height:100vh;height:100dvh;display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden}

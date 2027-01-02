@@ -3,6 +3,8 @@ import type { Group } from "./catalog.ts";
 
 /** 글이나 스키마를 고치면 올린다. 대화는 이 값이 달라지면 새 구간을 시작한다. */
 export const PROMPT_VERSION = "2027-01-02.1";
+/** AI SDK로 부른 대화는 원문 형식이 달라 전용 코드와 섞으면 안 된다. 버전을 나눠 새 구간을 시작하게 하고, 작업자도 이 값으로 부를 방법을 정한다. */
+export const versionOf = (m: { sdk?: boolean }) => (m.sdk ? `${PROMPT_VERSION}+sdk` : PROMPT_VERSION), viaSdk = (version: string) => version.endsWith("+sdk");
 const BASE = `당신은 한국어 웹소설 작가를 돕는다. 원고의 주인은 작가이고, 당신의 글은 작가가 읽고 고르는 제안이다.
 
 - 작품의 시점, 문체 지침, 쓰지 말 표현을 지킨다.

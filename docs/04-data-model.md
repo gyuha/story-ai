@@ -1,6 +1,6 @@
 # 04. 데이터 모델
 
-SQLite 파일 하나에 저장한다. 이미지와 첨부 파일은 디스크에 두고 DB에는 경로와 정보만 둔다. 실제 스키마의 원본은 [`migrations`](../migrations/0001_init.sql)이고, 아래 SQL은 계정 표를 빼면 그와 같다.
+SQLite 파일 하나에 저장한다. 이미지와 첨부 파일은 디스크에 두고 DB에는 경로와 정보만 둔다. 실제 스키마의 원본은 [`migrations`](../migrations)이고, 아래 SQL은 계정 표를 빼면 그와 같다.
 
 ## 관계 개요
 
@@ -24,6 +24,8 @@ erDiagram
   works ||--o{ chats : 대화
   chats ||--o{ chat_messages : 메시지
   users ||--o{ ai_runs : 실행
+  users ||--o{ ai_connections : 내키연결
+  users ||--o| ai_prefs : 내기본모델
   ai_runs ||--o{ proposals : 제안
   works ||--o{ assets : 파일
   assets ||--o{ asset_links : 연결
@@ -346,10 +348,37 @@ CREATE TABLE ai_runs (
   cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK (cancel_requested IN (0,1)),
   heartbeat_at INTEGER,
   created_at INTEGER NOT NULL,
-  finished_at INTEGER
+  finished_at INTEGER,
+  connection_id TEXT
 ) STRICT;
 CREATE INDEX runs_queue ON ai_runs(status, created_at);
 CREATE INDEX runs_spend ON ai_runs(user_id, created_at);
+
+-- 사용자가 자기 키로 연결한 AI 제공사. key_sealed는 작업자만 열 수 있게 암호화한 값이다.
+-- models_json은 제공사가 알려 준 모델과 사용자가 켠 것(on), 직접 더한 것(manual)이다.
+CREATE TABLE ai_connections (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  name TEXT NOT NULL,
+  base_url TEXT,
+  key_sealed TEXT,
+  key_hint TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'checking' CHECK (status IN ('checking','ok','failed')),
+  error_code TEXT,
+  models_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(models_json)),
+  checked_at INTEGER,
+  created_at INTEGER NOT NULL,
+  account_json TEXT CHECK (account_json IS NULL OR json_valid(account_json))
+) STRICT;
+CREATE INDEX connections_user ON ai_connections(user_id, created_at);
+
+-- 작업별 기본 모델과, 서버가 제공하는 모델 가운데 끈 것.
+CREATE TABLE ai_prefs (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  defaults_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(defaults_json)),
+  off_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(off_json))
+) STRICT;
 
 CREATE TABLE chat_messages (
   id TEXT PRIMARY KEY,
@@ -449,6 +478,10 @@ CREATE TABLE asset_links (
 ```
 
 - `ai_runs`는 실행 기록이자 작업 큐다. 별도 큐 서버를 두지 않는다.
+- `ai_runs.connection_id`에 값이 있으면 사용자의 키로 돌린 작업이라 월 한도에 넣지 않는다. 연결을 끊어도 기록이 남아야 해서 외래 키를 걸지 않는다.
+- `ai_connections.key_sealed`는 작업자만 열 수 있게 암호화한 키다. 구독 연결에서는 로그인 코드나 토큰을 담는다. `account_json`에는 비밀이 아닌 등록 번호, 이메일, 요금제 이름만 둔다. 서버의 Claude Code 연결은 비밀 값이 없어 `key_sealed`가 비어 있다.
+- 구독 연결을 끊으면 `error_code`를 `leaving`으로 바꿔 바로 숨기고, 작업자가 OpenAI에서 로그아웃한 뒤 행을 지운다.
+- 암호화 방법은 [05. 구조, 보안, 운영](05-architecture-security.md#비밀-정보)에 있다.
 - 작품을 지워도 `ai_runs`의 비용은 남는다. 이때 원고가 들어 있는 `input_json`, `context_json`, `output_text`는 비운다.
 - 기준 이미지는 `asset_links`에서 `look` 또는 `style`에 `reference`로 연결한 이미지다. 여러 장을 둘 수 있다.
 - `assets.recipe_json`에는 사용한 설정, 모습, 화풍의 ID와 버전, 비교 결과를 남긴다. 현재 버전과 다르거나 기준 이미지가 바뀌었으면 "옛 기준으로 만든 그림"으로 표시한다.

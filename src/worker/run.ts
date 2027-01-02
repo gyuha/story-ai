@@ -1,6 +1,7 @@
 import { db, setSetting } from "../server/db.ts";
-import { cost, FAKE, model, worst, type Model, type ProviderName } from "../server/ai/catalog.ts";
-import { CHAT_TOOLS, schemaOf } from "../server/ai/prompts.ts";
+import { cost, FAKE, model, worst, type Model, type ServerProvider } from "../server/ai/catalog.ts";
+import { connection, ownModel } from "../server/ai/connections.ts";
+import { CHAT_TOOLS, schemaOf, viaSdk } from "../server/ai/prompts.ts";
 import { chatHistory, finish, type Run, type RunInput } from "../server/ai/tasks.ts";
 import { workTools } from "../server/ai/tools.ts";
 import { finishImage, imageData } from "../server/ai/images.ts";
@@ -10,17 +11,32 @@ import { openai } from "../server/ai/providers/openai.ts";
 import { google } from "../server/ai/providers/google.ts";
 import { openrouter } from "../server/ai/providers/openrouter.ts";
 import { fake } from "../server/ai/providers/fake.ts";
+import { chatgpt } from "../server/ai/providers/chatgpt.ts";
+import { claudeCode } from "../server/ai/providers/claude-code.ts";
+import { sdk, type SdkVendor } from "../server/ai/providers/sdk.ts";
+import { publicOf } from "../server/ai/seal.ts";
 import { secret } from "../server/secrets.ts";
+import { unlock } from "./check.ts";
 
-const KEYS: Record<ProviderName, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GEMINI_API_KEY", openrouter: "OPENROUTER_API_KEY" };
-const made: Partial<Record<ProviderName, Provider>> = {};
-function provider(p: ProviderName): Provider {
+const KEYS: Record<ServerProvider, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", google: "GEMINI_API_KEY", openrouter: "OPENROUTER_API_KEY" };
+const made: Partial<Record<ServerProvider, Provider>> = {}, NATIVE = { anthropic, openai, google, openrouter, chatgpt };
+async function provider(run: Run): Promise<Provider> {
+  if (run.connection_id) {
+    const c = connection(run.connection_id); if (!c) throw Object.assign(new Error("no key"), { code: "no_key" });
+    if (c.provider === "claude-code") {
+      // 소유자의 구독이다. 다른 사람의 글은 보내지 않는다.
+      if (db().prepare("SELECT role FROM users WHERE id=?").pluck().get(run.user_id) !== "owner") throw Object.assign(new Error("no key"), { code: "no_key" });
+      return FAKE ? fake : claudeCode;
+    }
+    const o = await unlock(c); if (FAKE) return fake;
+    return viaSdk(run.prompt_version) ? sdk(c.provider as SdkVendor, o) : NATIVE[c.provider as keyof typeof NATIVE]({ apiKey: o.apiKey! });
+  }
   if (FAKE) return fake;
-  const apiKey = secret(KEYS[p]); if (!apiKey) throw Object.assign(new Error("no key"), { code: "no_key" });
-  return (made[p] ??= { anthropic, openai, google, openrouter }[p]({ apiKey }));
+  const p = run.provider as ServerProvider, apiKey = secret(KEYS[p]); if (!apiKey) throw Object.assign(new Error("no key"), { code: "no_key" });
+  return (made[p] ??= NATIVE[p]({ apiKey }));
 }
-/** 키 자체가 아니라 키가 있는지만 알린다. 웹 서버는 키를 읽지 않는다. */
-export const announce = () => setSetting("providers", Object.fromEntries(Object.entries(KEYS).map(([p, k]) => [p, !!secret(k)])));
+/** 키 자체가 아니라 키가 있는지만 알린다. 웹 서버는 키를 읽지 않는다. 사용자의 키를 잠글 공개 키도 함께 알린다. */
+export function announce() { setSetting("providers", Object.fromEntries(Object.entries(KEYS).map(([p, k]) => [p, !!secret(k)]))); const k = secret("AI_KEY_SECRET"); setSetting("ai_seal", k ? publicOf(k) : null); }
 
 export const TICK = 500, STALE = 120_000, LIMIT = 20 * 60_000;
 export function claim(): Run | undefined {
@@ -38,12 +54,12 @@ function codeOf(e: unknown): string {
   const x = e as { status?: number; code?: unknown };
   if (e instanceof ProviderError) return e.code;
   if (x.status === 401 || x.status === 403) return "provider_auth"; if (x.status === 429) return "rate_limited"; if (x.status === 400 || x.status === 404 || x.status === 413 || x.status === 422) return "provider_rejected";
-  if (x.status && x.status >= 500) return "overloaded"; if (typeof x.code === "string" && ["no_key", "budget", "provider", "network", "bad_image"].includes(x.code)) return x.code; if (x.status === undefined && e instanceof Error && /connection|fetch|socket|terminated|network/i.test(`${e.name} ${e.message}`)) return "network";
+  if (x.status && x.status >= 500) return "overloaded"; if (typeof x.code === "string" && ["no_key", "plan_login", "plan_other", "plan_denied", "budget", "provider", "network", "bad_image"].includes(x.code)) return x.code; if (x.status === undefined && e instanceof Error && /connection|fetch|socket|terminated|network/i.test(`${e.name} ${e.message}`)) return "network";
   return "internal";
 }
 
 export async function execute(run: Run, stopAll?: AbortSignal) {
-  const m = model(run.model) as Model, input = JSON.parse(run.input_json) as RunInput, ctl = new AbortController(), seen: Usage[] = [];
+  const m = run.connection_id ? ownModel({ ...run, connection_id: run.connection_id }) : model(run.model) as Model, input = JSON.parse(run.input_json) as RunInput, ctl = new AbortController(), seen: Usage[] = [];
   let text = "", saved = "", spent = 0, pending = 0, cancelled = false;
   const beat = db().prepare("UPDATE ai_runs SET heartbeat_at=?, output_text=? WHERE id=? AND status='running'"), flag = db().prepare("SELECT cancel_requested FROM ai_runs WHERE id=?").pluck();
   // 0.5초마다 취소 요청을 보고, 받은 글이 늘었으면 쌓는다.
@@ -56,7 +72,7 @@ export async function execute(run: Run, stopAll?: AbortSignal) {
   const close = (status: string, code: string | null, result: object | null) => db().prepare("UPDATE ai_runs SET status=?, error_code=?, result_json=?, output_text=?, usage_json=?, cost_micros=?, heartbeat_at=?, finished_at=? WHERE id=?")
     .run(status, code, result ? JSON.stringify(result) : null, text, JSON.stringify(seen), Math.min(spent + pending, Math.max(spent, run.reserved_micros)), Date.now(), Date.now(), run.id);
   try {
-    const p = provider(run.provider as ProviderName);
+    const p = await provider(run);
     if (run.task === "image") {
       const img = input as RunInput & { image: { prompt: string; refs: string[]; ratio: string; large: boolean } };
       const r = await p.image!({ model: run.model, prompt: img.image.prompt, refs: img.image.refs.map((id) => imageData(run.work_id!, id)), ratio: img.image.ratio, large: img.image.large }, hooks(() => run.reserved_micros));
@@ -65,7 +81,7 @@ export async function execute(run: Run, stopAll?: AbortSignal) {
     }
     const schema = schemaOf(run.task, input.meta), chat = run.task === "chat", tools = chat ? workTools(run.work_id!) : undefined, meta = input.meta as { chatId: string; segment: number };
     const r = await p.run({ task: run.task, model: run.model, effort: input.effort, system: input.system, history: chat ? chatHistory(meta.chatId, meta.segment) : [], parts: input.parts.map((x) => ("asset" in x ? imageData(run.work_id!, x.asset) : x)),
-      tools: chat ? CHAT_TOOLS : undefined, exec: tools?.exec, schema, web: input.web, maxOutput: input.maxOutput, maxSteps: input.maxSteps }, hooks((n) => worst(m, n, input.maxOutput, web)));
+      tools: chat ? CHAT_TOOLS : undefined, exec: tools?.exec, schema, web: input.web, maxOutput: Math.min(input.maxOutput, m.max ?? Infinity), maxSteps: input.maxSteps }, hooks((n) => worst(m, n, input.maxOutput, web)));
     if (r.text.length > text.length) text = r.text;
     if (r.stop === "refusal" || r.stop === "schema" || r.stop === "budget") return close("failed", r.stop, null);
     if (schema && (r.json === undefined || r.json === null || (run.task === "entry" && !String((r.json as { description?: unknown }).description ?? "").trim()))) return close("failed", r.stop === "length" ? "length" : "schema", null);

@@ -58,7 +58,7 @@ route("POST", "/works/:work/notes/file", { raw: MAX }, async ({ req, work, q }) 
 // 상태 확인(소유자). 다른 사람의 작품 제목이나 원고는 싣지 않는다.
 route("GET", "/admin/status", { access: "owner" }, () => {
   const d = fs.statfsSync(FILES_DIR.replace(/\/files$/, "")), now = Date.now(), beat = getSetting<number | null>("worker_heartbeat", null), b = backupStatus();
-  const errors = db().prepare("SELECT provider, error_code AS code, count(*) AS n, max(finished_at) AS last FROM ai_runs WHERE status='failed' AND finished_at>? GROUP BY provider, error_code ORDER BY last DESC").all(now - 7 * 864e5) as { provider: string; code: string; n: number; last: number }[];
+  const errors = db().prepare("SELECT provider, error_code AS code, count(*) AS n, max(finished_at) AS last FROM ai_runs WHERE status='failed' AND connection_id IS NULL AND finished_at>? GROUP BY provider, error_code ORDER BY last DESC").all(now - 7 * 864e5) as { provider: string; code: string; n: number; last: number }[];
   return { backup: { ...b, dbLate: !b.db?.ok || now - b.db.at > 26 * 3600_000, externalLate: !b.external?.ok || now - b.external.at > 3 * 3600_000 }, disk: { free: d.bavail * d.bsize, total: d.blocks * d.bsize, low: d.bavail * d.bsize < 5 * 1024 ** 3 || d.bavail / d.blocks < 0.1 },
     worker: { at: beat, ok: !!beat && now - beat < 60_000 }, providers: ready(), fake: FAKE, errors: errors.map((e) => ({ ...e, message: why(e.code) })), queued: db().prepare("SELECT count(*) FROM ai_runs WHERE status='queued'").pluck().get(),
     failed: (db().prepare("SELECT id, task, model, error_code AS code, finished_at AS at FROM ai_runs WHERE status='failed' ORDER BY finished_at DESC LIMIT 20").all() as { task: string; code: string }[]).map((r) => ({ ...r, name: taskName(r.task), message: why(r.code) })) };

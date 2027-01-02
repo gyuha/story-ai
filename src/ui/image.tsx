@@ -12,7 +12,7 @@ type Link = { kind: string; id: string; role: string; name: string };
 type Img = { id: string; parentId: string | null; prompt: string; purpose: string | null; upload: boolean; width: number; height: number; createdAt: number; links: Link[]; outdated: string[] };
 type Style = { id: string; name: string; guide: string; avoid: string; model: string; isDefault: boolean; version: number; refs: string[] };
 type Base = { entryId: string; kind: string; name: string; appearance: string; lookId: string | null; lookName: string; refs: string[] };
-type Pre = { prompt: string; scene: string; bases: Base[]; style: Style | null; refs: { id: string; purpose: string; label: string }[]; warnings: string[]; reserve: number; modelName: string };
+type Pre = { prompt: string; scene: string; bases: Base[]; style: Style | null; refs: { id: string; purpose: string; label: string }[]; warnings: string[]; reserve: number | null; modelName: string };
 const WHAT = { cover: "표지", illustration: "삽화", entry: "설정 자료", note: "자료 그림", map: "지도풍 자료" } as Record<string, string>, RATIO = { "1:1": "정사각형", "2:3": "세로 2:3", "3:2": "가로 3:2", "9:16": "세로 9:16", "16:9": "가로 16:9" };
 const useImages = () => { const s = useSpace(), l = useGet<Img[]>(`/works/${s.workId}/images`); useEffect(() => { if (s.tick.image) void l.load(); }, [s.tick.image]); return l; };
 const label = (i: Img) => i.links.map((l) => l.name).slice(0, 2).join(", ") || (i.upload ? "올린 그림" : WHAT[i.purpose ?? ""] ?? "그림");
@@ -44,7 +44,7 @@ function Draw() {
       <Field label="기준 더하기"><select value="" onChange={(e) => { const v = e.target.value; if (v) up({ add: [...new Set([...f.add, v])], skip: f.skip.filter((x) => x !== v) }); }}><option value="">고르세요</option>{s.names.filter((n) => thing(n.kind) && !pre?.bases.some((b) => b.entryId === n.id)).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select></Field>
       <p>화풍: {pre?.style ? pre.style.name : "없음"} <button className="link" onClick={() => s.go("image/style")}>화풍 고치기</button></p>{pre?.warnings.map((w) => <p className="warn" key={w}>{w}</p>)}{err && <p className="err" role="alert">{err}</p>}
       {pre && <details><summary>모델에 보내는 글 전체 보기</summary><p className="pre muted">{pre.prompt}</p></details>}
-      <div className="row"><Act className="btn main" disabled={!pre || !!err} run={async () => { setRun((await post(`${base}/images`, body)).runId); }}><SparklesIcon />그림 만들기</Act>{pre && <span className="muted">{pre.modelName}, 최대 {usd(pre.reserve)}</span>}</div></section>
+      <div className="row"><Act className="btn main" disabled={!pre || !!err} run={async () => { setRun((await post(`${base}/images`, body)).runId); }}><SparklesIcon />그림 만들기</Act>{pre && <span className="muted">{pre.modelName}{pre.reserve !== null && `, 최대 ${usd(pre.reserve)}`}</span>}</div></section>
     {going && <Made key={going} id={going} />}</>;
 }
 /** 만드는 중인 그림과 결과 */

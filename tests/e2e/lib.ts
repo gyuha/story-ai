@@ -3,6 +3,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { makeSealKey } from "../../src/server/ai/seal.ts";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 
 // 시험 파일마다 빈 폴더, 웹 서버, 작업자를 따로 띄운다. AI와 이미지는 시험용 제공사가 답한다.
@@ -11,7 +12,7 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "story-e2e-"));
 const free = (p: number) => new Promise<boolean>((r) => { const s = net.createServer().once("error", () => r(false)).listen(p, () => s.close(() => r(true))); });
 let port = 20_000 + (process.pid % 2000) * 10; while (!(await free(port))) port++;
 export const ORIGIN = `http://localhost:${port}`, PW = "correct-horse-battery";
-Object.assign(process.env, { DATA_DIR: path.join(DIR, "data"), SECRETS_DIR: path.join(DIR, "secrets"), AUTH_SECRET: "test-Secret-0123456789-abcdefghijklmnop", APP_ORIGIN: ORIGIN, AI_FAKE: "1", AI_FAKE_OK: "1" });
+Object.assign(process.env, { DATA_DIR: path.join(DIR, "data"), SECRETS_DIR: path.join(DIR, "secrets"), AUTH_SECRET: "test-Secret-0123456789-abcdefghijklmnop", AI_KEY_SECRET: makeSealKey(), APP_ORIGIN: ORIGIN, AI_FAKE: "1", AI_FAKE_OK: "1" });
 const dbm = await import("../../src/server/db.ts"); if (!dbm.DATA_DIR.startsWith(DIR)) throw new Error(`시험이 임시 폴더가 아닌 DB를 열려고 합니다: ${dbm.DATA_DIR}`); await dbm.migrate();
 export const { db } = dbm;
 const { createLink } = await import("../../src/server/auth.ts");

@@ -8,4 +8,9 @@ export function secret(name: string): string | undefined {
   if (env) return env;
   try { return fs.readFileSync(path.join(DIR, name), "utf8").trim() || undefined; } catch { return undefined; }
 }
+/** 없을 때만 만든다. 만들었으면 true. */
+export function makeSecret(name: string, value: () => string): boolean {
+  if (secret(name)) return false;
+  fs.mkdirSync(DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(DIR, name), value(), { mode: 0o600, flag: "wx" }); return true;
+}
 export const APP_ORIGIN = new URL(process.env.APP_ORIGIN ?? "http://localhost:4400").origin;

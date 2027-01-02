@@ -42,4 +42,5 @@ export function Proposal({ p, run, done }: { p: P; run?: Run; done: () => void }
     {run && <Basis run={run} />}
   </article>;
 }
-export const costLine = (e: { reserve: number; modelName: string } | undefined) => (e ? `${e.modelName}로 보냅니다. 비용은 최대 ${usd(e.reserve)}이고 보통 그보다 적습니다.` : "비용을 계산하는 중입니다.");
+export const most = (reserve: number | null, provider?: string) => (provider === "chatgpt" ? <>ChatGPT 요금제 사용 중. <a className="link" href="https://chatgpt.com/settings/usage" rel="noreferrer" target="_blank">사용량 관리</a></> : provider === "claude-code" ? "Claude 구독의 사용량을 씁니다." : reserve === null ? "비용은 연결한 제공사의 요금을 따릅니다." : `비용은 최대 ${usd(reserve)}이고 보통 그보다 적습니다.`);
+export const costLine = (e: { reserve: number | null; modelName: string; provider?: string } | undefined) => (e ? <>{e.modelName}로 보냅니다. {most(e.reserve, e.provider)}</> : "비용을 계산하는 중입니다.");

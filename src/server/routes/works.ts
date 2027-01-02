@@ -9,7 +9,7 @@ const long = (max: number) => z.string().max(max).transform(nfc);
 export const profileSchema = z.object({
   genre: long(200).default(""), pov: long(200).default(""), style: long(8000).default(""),
   banned: z.array(long(100)).max(200).default([]), goal: z.number().int().min(0).max(100_000).default(5000),
-  models: z.record(z.string().max(40), z.string().max(100)).default({}),
+  models: z.record(z.string().max(40), z.string().max(200)).default({}),
 });
 export type Profile = z.output<typeof profileSchema>;
 export const profile = (w: Work): Profile => profileSchema.parse(JSON.parse(w.profile_json));

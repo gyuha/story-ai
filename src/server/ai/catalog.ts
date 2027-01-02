@@ -1,13 +1,28 @@
 import { getSetting } from "../db.ts";
 import type { Usage } from "./types.ts";
 
-export type ProviderName = "anthropic" | "openai" | "google" | "openrouter";
+/** 서버 키로도 쓸 수 있고, 전용 코드로 연결하는 제공사 */
+export type ServerProvider = "anthropic" | "openai" | "google" | "openrouter";
+/** compatible은 사용자가 주소를 적는 OpenAI 호환 서버, chatgpt는 키 대신 구독으로 로그인하는 연결, claude-code는 이 서버에 설치된 프로그램이다. */
+export type ProviderName = ServerProvider | "xai" | "mistral" | "deepseek" | "groq" | "compatible" | "chatgpt" | "claude-code";
+/** 사용자가 자기 키로 연결할 수 있는 제공사. keys는 키를 만드는 화면이다. */
+export const VENDORS: Record<ProviderName, { name: string; url?: string; keys?: string }> = {
+  anthropic: { name: "Claude", url: "https://api.anthropic.com/v1", keys: "https://platform.claude.com/settings/keys" }, openai: { name: "OpenAI", url: "https://api.openai.com/v1", keys: "https://platform.openai.com/api-keys" },
+  google: { name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta", keys: "https://aistudio.google.com/apikey" }, openrouter: { name: "OpenRouter", url: "https://openrouter.ai/api/v1", keys: "https://openrouter.ai/settings/keys" },
+  xai: { name: "xAI Grok", url: "https://api.x.ai/v1", keys: "https://console.x.ai" }, mistral: { name: "Mistral", url: "https://api.mistral.ai/v1", keys: "https://console.mistral.ai/api-keys" },
+  deepseek: { name: "DeepSeek", url: "https://api.deepseek.com", keys: "https://platform.deepseek.com/api_keys" }, groq: { name: "Groq", url: "https://api.groq.com/openai/v1", keys: "https://console.groq.com/keys" },
+  compatible: { name: "OpenAI 호환 서버" }, chatgpt: { name: "ChatGPT", url: "https://api.openai.com/v1" }, "claude-code": { name: "Claude Code" },
+};
 /** 가격 단위는 100만 토큰당 달러 = 토큰당 마이크로달러 */
 export type Model = {
   id: string; provider: ProviderName; name: string; kind: "text" | "image";
   in: number; cacheRead: number; cacheWrite: number; out: number; imageOut?: number; search: number;
   long?: { over: number; in: number; cacheRead: number; out: number };
+  /** 사용자의 연결로 쓰는 모델에만 있다. sdk는 전용 코드 대신 AI SDK로 부른다는 뜻이고, max는 모델이 한 번에 내는 출력의 상한이다. */
+  conn?: string; sdk?: boolean; unpriced?: boolean; max?: number;
 };
+/** 화면과 설정에서 모델을 가리키는 값. 같은 모델도 서버 키와 내 키를 구분한다. */
+export const ref = (m: Model) => (m.conn ? `${m.conn}/${m.id}` : m.id);
 // 2027-01-01에 각 제공사의 공식 가격 문서에서 확인했다. 소유자 화면에서 재배포 없이 바꾸거나 더할 수 있다.
 const c = (id: string, name: string, i: number, r: number, o: number, long?: Model["long"]): Model => ({ id, provider: "anthropic", name, kind: "text", in: i, cacheRead: r, cacheWrite: i * 1.25, out: o, search: 10_000, long });
 // OpenRouter는 같은 모델을 여러 회사의 서버가 나눠 돌린다. 여기 적은 입력·출력 가격보다 비싼 서버는 쓰지 않는다.
@@ -34,13 +49,15 @@ export const modelSettings = () => getSetting<ModelSettings>("ai_models", { defa
 export function models(): Model[] { const x = modelSettings().extra, ids = new Set(x.map((m) => m.id)); return [...BUILTIN.filter((m) => !ids.has(m.id)), ...x]; }
 export const model = (id: string) => models().find((m) => m.id === id);
 export const kindOf = (g: Group) => (g === "image" ? "image" : "text");
-/** 작품 설정 → 소유자 기본값 → 초기값 순서로 고른다. */
-export function pick(g: Group, work: Record<string, string>): Model {
-  for (const id of [work[g], modelSettings().defaults[g]]) { const m = id ? model(id) : undefined; if (m?.kind === kindOf(g)) return m; }
+/** 웹 검색은 전용 코드로 연결한 모델만 할 수 있다. Claude Code에는 작품을 찾아 읽는 도구도 연결하지 않았다. */
+export const fits = (g: Group, m: Model) => m.kind === kindOf(g) && !(g === "research" && m.sdk) && !(m.provider === "claude-code" && (g === "research" || g === "chat"));
+/** 원하는 순서대로 찾아 쓸 수 있는 첫 모델을 고르고, 없으면 초기값을 쓴다. */
+export function pick(g: Group, want: (string | undefined)[], pool = models()): Model {
+  for (const id of want) { const m = id ? pool.find((x) => ref(x) === id) : undefined; if (m && fits(g, m)) return m; }
   return model(GROUPS[g].model)!;
 }
 export const FAKE = process.env.AI_FAKE === "1";
-export const ready = (): Record<ProviderName, boolean> => FAKE ? { anthropic: true, openai: true, google: true, openrouter: true } : getSetting("providers", { anthropic: false, openai: false, google: false, openrouter: false });
+export const ready = (): Record<ServerProvider, boolean> => FAKE ? { anthropic: true, openai: true, google: true, openrouter: true } : getSetting("providers", { anthropic: false, openai: false, google: false, openrouter: false });
 
 const rates = (m: Model, input: number) => (m.long && input > m.long.over ? { ...m, ...m.long, cacheWrite: m.long.in * 1.25 } : m);
 /** 거절 뒤 대체 모델이 답했는데 가격을 모르면 가장 비싼 공개 가격으로 센다. */
