@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
 COPY tsconfig.json next.config.ts ./
 COPY src ./src
+COPY public ./public
 RUN npx next build
 
 FROM node:24-bookworm-slim
@@ -13,6 +14,7 @@ COPY --from=restic/restic:0.20.0 /usr/bin/restic /usr/local/bin/restic
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/.next ./.next
+COPY public ./public
 COPY next.config.ts tsconfig.json ./
 COPY src ./src
 COPY scripts ./scripts

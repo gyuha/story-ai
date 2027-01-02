@@ -9,7 +9,7 @@ set -a; source .env.deploy; set +a
 if [[ ${1:-} == owner ]]; then
   exec ssh -t "$DEPLOY_SSH_HOST" "cd ~/workspace/story-ai-production/current && DATA_DIR=~/workspace/story-ai-production/data SECRETS_DIR=~/workspace/story-ai-production/secrets APP_ORIGIN=$DEPLOY_ORIGIN NODE_ENV=production ~/$DEPLOY_NODE_DIR/node scripts/owner.ts ${*:2}"
 fi
-app=(src scripts migrations package.json package-lock.json next.config.ts tsconfig.json)
+app=(src public scripts migrations package.json package-lock.json next.config.ts tsconfig.json)
 [[ -z $(git status --porcelain -- "${app[@]}") ]] || { echo "커밋하지 않은 앱 변경이 있습니다. 커밋한 뒤 배포하세요." >&2; git status --short -- "${app[@]}" >&2; exit 2; }
 sha=$(git rev-parse HEAD)
 echo "배포: ${sha:0:7} → $DEPLOY_ORIGIN"

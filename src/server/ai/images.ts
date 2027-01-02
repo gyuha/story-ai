@@ -95,7 +95,7 @@ export function compose(work: Work, r: ImageRequest) {
   const nos = (b: Base) => refs.flatMap((x, i) => (x.base === b ? [`${i + 1}번`] : []));
   const lines = parent && r.fix.trim() ? [`1번 이미지를 고친다. 다음만 바꾸고 나머지 구도, 인물, 색은 그대로 둔다.`, `바꿀 것: ${r.fix.trim()}`] : [parent ? "1번 이미지를 바탕으로 변형한 그림을 새로 그린다." : "", `그릴 것: ${WHAT[r.purpose]}`, scene ? `장면: ${scene}` : ""];
   if (bases.length) lines.push("", "외형 기준. 아래 특징을 바꾸지 않는다.", ...bases.map((b) => [`- ${KIND_NAME[b.kind]} ${b.name}${b.appearance ? `: ${b.appearance}` : ""}`, b.lookName ? `  지금 모습: ${b.lookName}${b.lookDetail ? `. ${b.lookDetail}` : ""}` : "", nos(b).length ? `  기준 이미지: ${nos(b).join(", ")}` : ""].filter(Boolean).join("\n")));
-  if (style) { lines.push("", `화풍: ${style.guide}`); if (style.avoid) lines.push(`피할 것: ${style.avoid}`); const n = refs.flatMap((x, i) => (x.purpose === "style" ? [`${i + 1}번`] : [])); if (n.length) lines.push(`${n.join(", ")} 이미지는 색과 선, 빛만 참고하고 그 안의 인물과 물건은 옮기지 않는다.`); }
+  if (style) { lines.push("", `화풍: ${style.guide}`); if (style.avoid) lines.push(`피할 것: ${style.avoid}`); const n = refs.flatMap((x, i) => (x.purpose === "style" ? [`${i + 1}번`] : [])); if (n.length) lines.push(`${n.join(", ")} 이미지는 색과 선, 빛만 참고하고 그 안의 인물과 물건은 옮기지 않는다.`); lines.push("장면과 시간대, 인물이 달라져도 이 화풍의 선, 색, 명암, 질감을 그대로 지킨다."); }
   lines.push("", "그림 안에 글자, 서명, 워터마크를 넣지 않는다.");
   const warnings = [...(omitted.length ? [`모델이 받는 그림 수(${max}장)를 넘어 다음 기준이 빠집니다: ${omitted.join(", ")}`] : []), ...bases.filter((b) => !b.appearance && !b.refs.length).map((b) => `${b.name}에는 외형 기준이 없습니다. 그릴 때마다 모습이 달라질 수 있습니다.`), ...(style ? [] : ["작품 화풍을 정하지 않았습니다. 그림마다 분위기가 달라질 수 있습니다."])];
   const prompt = lines.filter((l, i) => l || (i && lines[i - 1])).join("\n").trim();

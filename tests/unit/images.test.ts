@@ -14,7 +14,7 @@ const LOOK = "은빛 짧은 머리, 왼쪽 눈 밑의 흉터, 잉크가 밴 오�
 
 test("F-IMG-6 작품 화풍을 한 번 정하면 모든 그림에 들어간다", async () => {
   style = (await a.post(`${W}/styles`, { name: "겨울 먹", guide: "먹선과 옅은 청회색", avoid: "네온색", model: "gemini-nano-banana-3" })).id; const ex = await up(); await a.post(`${W}/images/${ex}/links`, { kind: "style", id: style, role: "reference" });
-  for (const purpose of ["cover", "illustration", "map"]) { const p = await a.post(`${W}/images/preview`, { purpose, scene: "눈 내린 서고" }); assert.match(p.prompt, /화풍: 먹선과 옅은 청회색\n피할 것: 네온색\n1번 이미지는 색과 선/); assert.deepEqual(p.refs.map((r: any) => r.purpose), ["style"]); }
+  for (const purpose of ["cover", "illustration", "map"]) { const p = await a.post(`${W}/images/preview`, { purpose, scene: "눈 내린 서고" }); assert.match(p.prompt, /화풍: 먹선과 옅은 청회색\n피할 것: 네온색\n1번 이미지는 색과 선/); assert.match(p.prompt, /이 화풍의 선, 색, 명암, 질감을 그대로 지킨다/); assert.deepEqual(p.refs.map((r: any) => r.purpose), ["style"]); }
   await a.post(`${W}/styles`, { name: "x", guide: "", model: "claude-opus-5-6" }, 400);
 });
 test("F-IMG-7 F-IMG-3 고정 외형은 원문 그대로, 회차에 맞는 모습과 기준 이미지가 자동으로 들어간다", async () => {
