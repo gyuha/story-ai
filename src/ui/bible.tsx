@@ -6,6 +6,7 @@ import { Most, pad, RunLive, useCost } from "./run.tsx";
 import { useSpace } from "./ctx.ts";
 import { AlignLeftIcon, BookOpenIcon, BrushIcon, HistoryIcon, LayoutGridIcon, MilestoneIcon, NetworkIcon, PencilIcon, PlusIcon, SearchIcon, ShirtIcon, SparklesIcon, Trash2Icon, Undo2Icon, UploadIcon, UserRoundIcon } from "lucide-react";
 import { KindIcon } from "./icons.tsx";
+import { finder } from "./hangul.ts";
 
 export const KINDS = [["character", "인물"], ["place", "장소"], ["item", "사물"], ["faction", "세력"], ["term", "용어"], ["event", "사건"], ["rule", "세계 규칙"]] as const;
 const KIND = Object.fromEntries(KINDS) as Record<string, string>;
@@ -23,7 +24,7 @@ type Tab = (typeof TABS)[number][0];
 const tabOf = (kind?: string): Tab => TABS.find((t) => t[2] === kind)?.[0] ?? "all";
 const useTab = () => { const s = useSpace(), id = s.id ?? "all", here = TABS.find((t) => t[0] === id); return { id, here, tab: here?.[0] ?? tabOf(s.names.find((n) => n.id === id)?.kind) }; };
 export function BibleList() {
-  const s = useSpace(), [q, setQ] = useState(""), list = s.names.filter((n) => !q || [n.name, ...n.aliases].some((x) => x.includes(q.normalize("NFC"))));
+  const s = useSpace(), [q, setQ] = useState(""), at = finder(q), list = s.names.filter((n) => [n.name, ...n.aliases].some(at));
   return <><input type="search" aria-label="설정 이름으로 거르기" placeholder="이름으로 거르기" value={q} onChange={(e) => setQ(e.target.value)} />
     {KINDS.map(([k, t]) => { const l = list.filter((n) => n.kind === k); return l.length ? <div key={k}><h2><KindIcon k={k} />{t}</h2><ul>{l.map((n) => <li key={n.id}><button aria-current={s.id === n.id ? "page" : undefined} onClick={() => s.go(`bible/${n.id}`)}>{n.name}</button></li>)}</ul></div> : null; })}{!list.length && <p className="muted pad">{q ? "맞는 설정이 없습니다." : "아직 설정이 없습니다."}</p>}</>;
 }
@@ -38,20 +39,19 @@ function Add({ kind, label }: { kind: string; label: string }) {
   return <><button className="btn main" onClick={() => { typed.current = false; setOpen(true); }}><PlusIcon />{label}</button>{open && <Dialog title={label} close={close}><div onInput={() => { typed.current = true; }}><Edit e={blank(kind || "character")} ask={!kind} filled={() => { typed.current = true; }} done={() => setOpen(false)} close={close} /></div></Dialog>}</>;
 }
 const useAll = () => { const s = useSpace(), b = useGet<{ entries: E[] }>(`/works/${s.workId}/bible`); useEffect(() => { if (s.tick.bible) void b.load(); }, [s.tick.bible]); return b; };
-const has = (x: string | null, q: string) => !!x && x.toLowerCase().includes(q);
-const texts = (e: E) => [e.description, e.appearance, e.storyDate, ...e.facts.map((f) => f.body), ...e.looks.map((l) => `${l.name} ${l.detail}`)];
-const match = (e: E, q: string) => !q || [e.name, ...e.aliases, ...texts(e)].some((x) => has(x, q));
+const texts = (e: E) => [e.description, e.appearance, e.storyDate ?? "", ...e.facts.map((f) => f.body), ...e.looks.map((l) => `${l.name} ${l.detail}`)];
+const match = (e: E, q: string) => !q || [e.name, ...e.aliases, ...texts(e)].some(finder(q));
 /** 카드에 보일 글. 찾는 말이 설명 앞부분에 없으면 그 말이 있는 곳부터 보여 준다. */
 function Gist({ e, q }: { e: E; q: string }) {
-  const hit = q ? texts(e).find((x) => has(x, q)) : undefined, text = hit ?? e.description; if (!text) return null;
-  const i = hit ? hit.toLowerCase().indexOf(q) : -1, from = i > 40 ? i - 20 : 0;
-  return <span className="gist">{from > 0 && "…"}{i < 0 ? text : <>{text.slice(from, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>}</span>;
+  const at = finder(q), hit = q ? texts(e).find(at) : undefined, text = hit ?? e.description; if (!text) return null;
+  const [i, n] = (hit && at(hit)) || [0, 0], from = i > 40 ? i - 20 : 0;
+  return <span className="gist">{from > 0 && "…"}{!n ? text : <>{text.slice(from, i)}<mark>{text.slice(i, i + n)}</mark>{text.slice(i + n)}</>}</span>;
 }
 const NOTE: Record<string, string> = { "": "카드를 누르면 전체 내용을 봅니다.", rule: "고정한 규칙은 AI가 글을 쓸 때마다 함께 읽습니다.", event: "회차 순서가 아니라 소설 속 시간 순서입니다." };
 const NONE: Record<string, string> = { "": "아직 설정이 없습니다.", rule: "아직 규칙이 없습니다. 마법의 대가, 신분에 따른 호칭처럼 작품 내내 지켜야 할 것을 적어 두세요.", event: "아직 사건이 없습니다. 이야기가 시작되기 전의 일도 적어 두면 AI가 앞뒤를 맞춥니다." };
 /** 탭 하나의 목록. 검색어는 탭을 옮겨도 남는다. */
 function Items({ kind, name, q, setQ }: { kind: string; name: string; q: string; setQ: (q: string) => void }) {
-  const s = useSpace(), b = useAll(), all = b.data?.entries ?? [], find = q.normalize("NFC").trim().toLowerCase(), hits = all.filter((e) => match(e, find)), mine = all.filter((e) => !kind || e.kind === kind), list = hits.filter((e) => !kind || e.kind === kind);
+  const s = useSpace(), b = useAll(), all = b.data?.entries ?? [], find = q.trim(), hits = all.filter((e) => match(e, find)), mine = all.filter((e) => !kind || e.kind === kind), list = hits.filter((e) => !kind || e.kind === kind);
   const order = (k: string) => TABS.findIndex((t) => t[2] === k); if (!kind) list.sort((x, y) => order(x.kind) - order(y.kind));
   return <><div className="row between"><p className="muted">{NOTE[kind] ?? "원고에 이름이 나오면 AI가 이 내용을 함께 읽습니다."}</p><Add kind={kind} label={kind === "event" ? "사건 추가" : kind ? `${name} 추가` : "설정 추가"} /></div>
     {!!all.length && <div className="finder"><SearchIcon /><input type="search" aria-label="설정 내용 검색" placeholder={kind ? `${name}에서 검색` : "이름과 내용 검색"} value={q} onChange={(e) => setQ(e.target.value)} /><span className="muted" role="status">{find && `${list.length}개 찾음`}</span></div>}
